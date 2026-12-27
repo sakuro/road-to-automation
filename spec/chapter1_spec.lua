@@ -1,7 +1,22 @@
 local chapter1 = require("lib.chapter1")
 
+local function number_of(name)
+  for number, step in ipairs(chapter1.STEPS) do
+    if step == name then
+      return number
+    end
+  end
+end
+
 local function state(overrides)
-  local result = { hand_mined = 0, plates = 0, drill_on_iron = false, drill_feeds_furnace = false, both_fueled = false }
+  local result = {
+    near_iron = false,
+    hand_mined = 0,
+    plates = 0,
+    drill_on_iron = false,
+    drill_feeds_furnace = false,
+    both_fueled = false,
+  }
   for key, value in pairs(overrides or {}) do
     result[key] = value
   end
@@ -9,28 +24,35 @@ local function state(overrides)
 end
 
 describe("chapter1.advance", function()
-  it("starts at mining by hand", function()
-    assert.are.equal(1, chapter1.advance(1, state()))
+  it("starts at walking", function()
+    assert.are.equal(number_of("walk"), chapter1.advance(1, state()))
+  end)
+
+  it("asks to mine once the player stands by the iron", function()
+    assert.are.equal(number_of("mine"), chapter1.advance(1, state({ near_iron = true })))
   end)
 
   it("asks for the drill once enough ore was mined by hand", function()
-    assert.are.equal(2, chapter1.advance(1, state({ hand_mined = chapter1.ORE_GOAL })))
+    assert.are.equal(number_of("drill"), chapter1.advance(1, state({ hand_mined = chapter1.ORE_GOAL })))
   end)
 
   it("asks for the furnace once the drill is on iron", function()
-    assert.are.equal(3, chapter1.advance(1, state({ drill_on_iron = true })))
+    assert.are.equal(number_of("furnace"), chapter1.advance(1, state({ drill_on_iron = true })))
   end)
 
   it("asks for fuel once the drill feeds a furnace", function()
-    assert.are.equal(4, chapter1.advance(3, state({ drill_feeds_furnace = true })))
+    local observed = state({ drill_feeds_furnace = true })
+    assert.are.equal(number_of("fuel"), chapter1.advance(number_of("furnace"), observed))
   end)
 
   it("asks for plates once both machines have fuel", function()
-    assert.are.equal(5, chapter1.advance(4, state({ drill_feeds_furnace = true, both_fueled = true })))
+    local observed = state({ drill_feeds_furnace = true, both_fueled = true })
+    assert.are.equal(number_of("plates"), chapter1.advance(number_of("fuel"), observed))
   end)
 
   it("does not go back when the fuel runs out", function()
-    assert.are.equal(5, chapter1.advance(5, state({ drill_feeds_furnace = true })))
+    local observed = state({ drill_feeds_furnace = true })
+    assert.are.equal(number_of("plates"), chapter1.advance(number_of("plates"), observed))
   end)
 
   it("completes on the plate count from any step", function()

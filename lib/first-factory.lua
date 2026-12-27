@@ -9,10 +9,25 @@ local function has_fuel(entity)
   return entity.burner.currently_burning ~= nil or not entity.get_fuel_inventory().is_empty()
 end
 
+local function near_iron()
+  for _, player in pairs(game.players) do
+    local character = player.character
+    if
+      character
+      and character.surface.count_entities_filtered({ position = character.position, radius = 3, name = "iron-ore" })
+        > 0
+    then
+      return true
+    end
+  end
+  return false
+end
+
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
   local observed = {
+    near_iron = near_iron(),
     hand_mined = storage.hand_mined,
     plates = force.get_item_production_statistics(surface).get_input_count("iron-plate"),
     drill_on_iron = false,
@@ -42,10 +57,10 @@ local function render(player, observed)
   local reached = storage.chapter1_step
   local step = storage.chapter1_viewed[player.index] or reached
   local done = step == chapter1.DONE
-  local key = done and "done" or tostring(step)
+  local key = chapter1.STEPS[step] or "done"
 
   local count, goal_count = math.min(observed.plates, chapter1.PLATE_GOAL), chapter1.PLATE_GOAL
-  if step == 1 then
+  if key == "mine" then
     count, goal_count = math.min(storage.hand_mined, chapter1.ORE_GOAL), chapter1.ORE_GOAL
   end
 
@@ -87,6 +102,14 @@ script.on_event(defines.events.on_player_created, function(event)
   view.show_research_info = false
   player.game_view_settings = view
   update()
+end)
+
+-- Polling alone would make the first goal feel unresponsive, or miss a player
+-- who walks across the patch.
+script.on_event(defines.events.on_player_changed_position, function()
+  if chapter1.STEPS[storage.chapter1_step] == "walk" and near_iron() then
+    update()
+  end
 end)
 
 script.on_event(defines.events.on_player_mined_entity, function(event)

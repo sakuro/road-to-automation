@@ -1,6 +1,7 @@
 local chapter1 = {}
 
 ---@class Chapter1Observation
+---@field near_iron boolean a character stands by iron ore
 ---@field hand_mined integer iron ore mined by hand
 ---@field plates integer iron plates produced
 ---@field drill_on_iron boolean
@@ -14,8 +15,16 @@ chapter1.PLATE_GOAL = 50
 --- Number of iron ore to mine by hand before the drill is introduced.
 chapter1.ORE_GOAL = 5
 
+--- The goals in the order they are shown, by the names used in the locale.
+chapter1.STEPS = { "walk", "mine", "drill", "furnace", "fuel", "plates" }
+
 --- Step number that stands for a completed chapter.
-chapter1.DONE = 6
+chapter1.DONE = #chapter1.STEPS + 1
+
+local number_of = {}
+for number, name in ipairs(chapter1.STEPS) do
+  number_of[name] = number
+end
 
 --- Returns the step to show, given the one shown so far and what was observed.
 ---
@@ -26,15 +35,17 @@ chapter1.DONE = 6
 ---@param observed Chapter1Observation
 ---@return integer
 function chapter1.advance(step, observed)
-  local reached = 1
+  local reached = number_of.walk
   if observed.plates >= chapter1.PLATE_GOAL then
     reached = chapter1.DONE
   elseif observed.drill_feeds_furnace then
-    reached = observed.both_fueled and 5 or 4
+    reached = observed.both_fueled and number_of.plates or number_of.fuel
   elseif observed.drill_on_iron then
-    reached = 3
+    reached = number_of.furnace
   elseif observed.hand_mined >= chapter1.ORE_GOAL then
-    reached = 2
+    reached = number_of.drill
+  elseif observed.near_iron then
+    reached = number_of.mine
   end
   return math.max(step, reached)
 end
