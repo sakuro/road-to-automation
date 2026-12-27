@@ -5,6 +5,7 @@ local chapter1 = require("lib.chapter1")
 local chapter2 = require("lib.chapter2")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
+local sample = require("lib.sample")
 local starting_items = require("lib.starting-items")
 
 local function has_fuel(entity)
@@ -33,6 +34,31 @@ local function count_held(name)
   return count
 end
 
+-- Counts the furnaces that are smelting and that a fuelled inserter feeds from
+-- a belt, wherever the player put them.
+local function count_fed_furnaces(surface, force)
+  local function at(position, filter)
+    filter.position = { math.floor(position.x) + 0.5, math.floor(position.y) + 0.5 }
+    return surface.find_entities_filtered(filter)[1]
+  end
+  local counted, count = {}, 0
+  for _, inserter in ipairs(surface.find_entities_filtered({ name = "burner-inserter", force = force })) do
+    local furnace = at(inserter.drop_position, { name = "stone-furnace" })
+    if
+      furnace
+      and not counted[furnace.unit_number]
+      and at(inserter.pickup_position, { type = "transport-belt" })
+      and has_fuel(inserter)
+      and has_fuel(furnace)
+      and furnace.is_crafting()
+    then
+      counted[furnace.unit_number] = true
+      count = count + 1
+    end
+  end
+  return count
+end
+
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
@@ -47,6 +73,10 @@ local function observe()
     drill_feeds_furnace = false,
     both_fueled = false,
     working_pairs = 0,
+    belts = count_held("transport-belt") + surface.count_entities_filtered({ name = "transport-belt", force = force }),
+    inserters = count_held("burner-inserter")
+      + surface.count_entities_filtered({ name = "burner-inserter", force = force }),
+    fed_furnaces = count_fed_furnaces(surface, force),
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
@@ -83,14 +113,22 @@ end
 
 -- The numbers a goal counts, for the goals that count something.
 local function counts(chapter, key, observed)
-  if chapter == 1 and key == "mine" then
-    return math.min(storage.hand_mined, chapter1.ORE_GOAL), chapter1.ORE_GOAL
-  elseif chapter == 1 then
-    return math.min(observed.plates, chapter1.PLATE_GOAL), chapter1.PLATE_GOAL
-  elseif key == "stone" then
-    return math.min(observed.stone, chapter2.STONE_GOAL), chapter2.STONE_GOAL
+  local function of(value, goal)
+    return math.min(value, goal), goal
   end
-  return math.min(observed.working_pairs, chapter2.PAIR_GOAL), chapter2.PAIR_GOAL
+  if chapter == 1 and key == "mine" then
+    return { of(storage.hand_mined, chapter1.ORE_GOAL) }
+  elseif chapter == 1 then
+    return { of(observed.plates, chapter1.PLATE_GOAL) }
+  elseif key == "stone" then
+    return { of(observed.stone, chapter2.STONE_GOAL) }
+  elseif key == "parts" then
+    local belts, belt_goal = of(observed.belts, chapter2.BELT_GOAL)
+    return { belts, belt_goal, of(observed.inserters, chapter2.INSERTER_GOAL) }
+  elseif key == "arrange" then
+    return { of(observed.fed_furnaces, chapter2.PAIR_GOAL) }
+  end
+  return { of(observed.working_pairs, chapter2.PAIR_GOAL) }
 end
 
 local function render(player, observed)
@@ -100,16 +138,17 @@ local function render(player, observed)
   local goals = CHAPTERS[chapter]
   local key = goals.STEPS[step] or "done"
   local prefix = "road-to-automation.chapter" .. chapter .. "-"
-  local count, goal_count = counts(chapter, key, observed)
+  local group = key == "parts" and "logistics" or "production"
 
   goal_panel.show(player, {
     title = { prefix .. "title", math.min(step, goals.DONE - 1), goals.DONE - 1 },
-    goal = { prefix .. "goal-" .. key, count, goal_count },
+    goal = { prefix .. "goal-" .. key, table.unpack(counts(chapter, key, observed)) },
     reason = { prefix .. "reason-" .. key },
-    how = { prefix .. "how-" .. key, { "item-group-name.production" } },
+    how = { prefix .. "how-" .. key, { "item-group-name." .. group } },
     has_previous = shown > 1,
     has_next = shown < reached,
     next_chapter = chapter == 1 and key == "done" and storage.chapter == 1,
+    has_sample = chapter == 2 and key == "arrange",
   })
 end
 
@@ -219,6 +258,10 @@ script.on_event(defines.events.on_gui_click, function(event)
     update()
     return
   end
+  if goal_panel.wants_sample(event.element) or sample.closes(event.element) then
+    sample.toggle(assert(game.get_player(event.player_index)))
+    return
+  end
   local delta = goal_panel.delta(event.element)
   if delta then
     local shown = storage.viewed[event.player_index] or reached_position()
@@ -227,4 +270,5 @@ script.on_event(defines.events.on_gui_click, function(event)
   end
 end)
 
+script.on_nth_tick(16, sample.tick)
 script.on_nth_tick(60, update)
