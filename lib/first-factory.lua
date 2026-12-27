@@ -92,6 +92,26 @@ local function update()
   end
 end
 
+-- Shows the window on the first tick that runs after a player is created, which
+-- is right after the introduction is closed. The handler removes itself, so
+-- nothing keeps running every tick.
+local function show_on_next_tick()
+  script.on_event(defines.events.on_tick, function()
+    if game.tick == 0 then
+      return
+    end
+    script.on_event(defines.events.on_tick, nil)
+    storage.window_pending = nil
+    update()
+  end)
+end
+
+script.on_load(function()
+  if storage.window_pending then
+    show_on_next_tick()
+  end
+end)
+
 script.on_init(function()
   storage.hand_mined = 0
   storage.chapter1_viewed = {}
@@ -112,6 +132,8 @@ script.on_event(defines.events.on_player_created, function(event)
   else
     game.show_message_dialog({ text = introduction })
   end
+  storage.window_pending = true
+  show_on_next_tick()
 end)
 
 -- Polling alone would make the first goal feel unresponsive, or miss a player
