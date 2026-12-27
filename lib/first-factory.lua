@@ -2,7 +2,9 @@
 -- folder because a save keeps its own copy of the scenario's files.
 
 local chapter1 = require("lib.chapter1")
+local chapter2 = require("lib.chapter2")
 local goal_panel = require("lib.goal-panel")
+local progress = require("lib.progress")
 local starting_items = require("lib.starting-items")
 
 local function has_fuel(entity)
@@ -23,6 +25,14 @@ local function near_iron()
   return false
 end
 
+local function count_held(name)
+  local count = 0
+  for _, player in pairs(game.players) do
+    count = count + player.get_item_count(name)
+  end
+  return count
+end
+
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
@@ -30,10 +40,15 @@ local function observe()
     near_iron = near_iron(),
     hand_mined = storage.hand_mined,
     plates = force.get_item_production_statistics(surface).get_input_count("iron-plate"),
+    stone = count_held("stone"),
+    drills = count_held("burner-mining-drill"),
+    furnaces = count_held("stone-furnace"),
     drill_on_iron = false,
     drill_feeds_furnace = false,
     both_fueled = false,
+    working_pairs = 0,
   }
+  local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
     -- Not drill.drop_target: it stays nil until the drill has run. The drop
     -- position can lie just outside the furnace's collision box, so look at the
@@ -46,40 +61,69 @@ local function observe()
       observed.drill_on_iron = true
       if target then
         observed.drill_feeds_furnace = true
-        observed.both_fueled = observed.both_fueled or (has_fuel(drill) and has_fuel(target))
+        if has_fuel(drill) and has_fuel(target) then
+          observed.both_fueled = true
+          if not counted[target.unit_number] then
+            counted[target.unit_number] = true
+            observed.working_pairs = observed.working_pairs + 1
+          end
+        end
       end
     end
   end
   return observed
 end
 
-local function render(player, observed)
-  local reached = storage.chapter1_step
-  local step = storage.chapter1_viewed[player.index] or reached
-  local key = chapter1.STEPS[step] or "done"
+local CHAPTERS = { chapter1, chapter2 }
 
-  local count, goal_count = math.min(observed.plates, chapter1.PLATE_GOAL), chapter1.PLATE_GOAL
-  if key == "mine" then
-    count, goal_count = math.min(storage.hand_mined, chapter1.ORE_GOAL), chapter1.ORE_GOAL
+local function reached_position()
+  local chapter = storage.chapter
+  return progress.position(chapter, chapter == 1 and storage.chapter1_step or storage.chapter2_step)
+end
+
+-- The numbers a goal counts, for the goals that count something.
+local function counts(chapter, key, observed)
+  if chapter == 1 and key == "mine" then
+    return math.min(storage.hand_mined, chapter1.ORE_GOAL), chapter1.ORE_GOAL
+  elseif chapter == 1 then
+    return math.min(observed.plates, chapter1.PLATE_GOAL), chapter1.PLATE_GOAL
+  elseif key == "stone" then
+    return math.min(observed.stone, chapter2.STONE_GOAL), chapter2.STONE_GOAL
   end
+  return math.min(observed.working_pairs, chapter2.PAIR_GOAL), chapter2.PAIR_GOAL
+end
+
+local function render(player, observed)
+  local reached = reached_position()
+  local shown = storage.viewed[player.index] or reached
+  local chapter, step = progress.locate(shown)
+  local goals = CHAPTERS[chapter]
+  local key = goals.STEPS[step] or "done"
+  local prefix = "road-to-automation.chapter" .. chapter .. "-"
+  local count, goal_count = counts(chapter, key, observed)
 
   goal_panel.show(player, {
-    title = { "road-to-automation.chapter1-title", math.min(step, chapter1.DONE - 1), chapter1.DONE - 1 },
-    goal = { "road-to-automation.chapter1-goal-" .. key, count, goal_count },
-    reason = { "road-to-automation.chapter1-reason-" .. key },
-    how = { "road-to-automation.chapter1-how-" .. key },
-    has_previous = step > 1,
-    has_next = step < reached,
+    title = { prefix .. "title", math.min(step, goals.DONE - 1), goals.DONE - 1 },
+    goal = { prefix .. "goal-" .. key, count, goal_count },
+    reason = { prefix .. "reason-" .. key },
+    how = { prefix .. "how-" .. key, { "item-group-name.production" } },
+    has_previous = shown > 1,
+    has_next = shown < reached,
+    next_chapter = chapter == 1 and key == "done" and storage.chapter == 1,
   })
 end
 
 local function update()
   local observed = observe()
-  local step = chapter1.advance(storage.chapter1_step or 1, observed)
-  if step ~= storage.chapter1_step then
+  local before = reached_position()
+  if storage.chapter == 1 then
+    storage.chapter1_step = chapter1.advance(storage.chapter1_step, observed)
+  else
+    storage.chapter2_step = chapter2.advance(storage.chapter2_step, observed)
+  end
+  if reached_position() ~= before then
     -- A new goal takes over from whatever the player was reading.
-    storage.chapter1_step = step
-    storage.chapter1_viewed = {}
+    storage.viewed = {}
   end
   -- Not on the first tick, so that the window follows the introduction instead
   -- of appearing along with it.
@@ -113,7 +157,10 @@ end)
 
 script.on_init(function()
   storage.hand_mined = 0
-  storage.chapter1_viewed = {}
+  storage.chapter = 1
+  storage.chapter1_step = 1
+  storage.chapter2_step = 1
+  storage.viewed = {}
 end)
 
 script.on_event(defines.events.on_player_created, function(event)
@@ -150,11 +197,24 @@ script.on_event(defines.events.on_player_mined_entity, function(event)
   end
 end)
 
+-- Crafting and taking out items should show at once, not on the next poll.
+script.on_event(defines.events.on_player_main_inventory_changed, function()
+  if storage.chapter == 2 then
+    update()
+  end
+end)
+
 script.on_event(defines.events.on_gui_click, function(event)
+  if goal_panel.starts_next_chapter(event.element) then
+    storage.chapter = 2
+    storage.viewed = {}
+    update()
+    return
+  end
   local delta = goal_panel.delta(event.element)
   if delta then
-    local shown = storage.chapter1_viewed[event.player_index] or storage.chapter1_step
-    storage.chapter1_viewed[event.player_index] = chapter1.browse(shown, delta, storage.chapter1_step)
+    local shown = storage.viewed[event.player_index] or reached_position()
+    storage.viewed[event.player_index] = progress.browse(shown, delta, reached_position())
     update()
   end
 end)

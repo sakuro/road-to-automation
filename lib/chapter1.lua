@@ -50,15 +50,4 @@ function chapter1.advance(step, observed)
   return math.max(step, reached)
 end
 
---- Returns the goal to show after browsing from the shown one.
----
---- Goals not yet reached stay hidden, so only one new goal is ever on screen.
----@param shown integer
----@param delta integer
----@param reached integer
----@return integer
-function chapter1.browse(shown, delta, reached)
-  return math.max(1, math.min(shown + delta, reached))
-end
-
 return chapter1

@@ -63,17 +63,3 @@ describe("chapter1.advance", function()
     assert.are.equal(chapter1.DONE, chapter1.advance(chapter1.DONE, state()))
   end)
 end)
-
-describe("chapter1.browse", function()
-  it("moves back to an earlier goal", function()
-    assert.are.equal(2, chapter1.browse(3, -1, 3))
-  end)
-
-  it("does not go before the first goal", function()
-    assert.are.equal(1, chapter1.browse(1, -1, 3))
-  end)
-
-  it("does not show a goal that was not reached", function()
-    assert.are.equal(3, chapter1.browse(3, 1, 3))
-  end)
-end)

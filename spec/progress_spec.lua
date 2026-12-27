@@ -1,0 +1,29 @@
+local chapter1 = require("lib.chapter1")
+local progress = require("lib.progress")
+
+describe("progress", function()
+  it("keeps the positions of chapter 1", function()
+    assert.are.equal(3, progress.position(1, 3))
+    assert.are.same({ 1, chapter1.DONE }, { progress.locate(chapter1.DONE) })
+  end)
+
+  it("puts chapter 2 after the summary of chapter 1", function()
+    local position = progress.position(2, 1)
+    assert.are.equal(chapter1.DONE + 1, position)
+    assert.are.same({ 2, 1 }, { progress.locate(position) })
+  end)
+end)
+
+describe("progress.browse", function()
+  it("moves back to an earlier goal", function()
+    assert.are.equal(2, progress.browse(3, -1, 3))
+  end)
+
+  it("does not go before the first goal", function()
+    assert.are.equal(1, progress.browse(1, -1, 3))
+  end)
+
+  it("does not show a goal that was not reached", function()
+    assert.are.equal(3, progress.browse(3, 1, 3))
+  end)
+end)

@@ -1,0 +1,45 @@
+local chapter2 = {}
+
+---@class Chapter2Observation
+---@field stone integer stone the players hold
+---@field drills integer burner mining drills the players hold
+---@field furnaces integer stone furnaces the players hold
+---@field working_pairs integer fuelled drills on iron, each feeding its own fuelled furnace
+
+--- Stone for one stone furnace and the one inside a burner mining drill.
+chapter2.STONE_GOAL = 10
+
+--- Number of drill and furnace pairs, counting the one from chapter 1.
+chapter2.PAIR_GOAL = 2
+
+--- The goals in the order they are shown, by the names used in the locale.
+chapter2.STEPS = { "stone", "craft", "second" }
+
+--- Step number that stands for the end of the goals written so far.
+chapter2.DONE = #chapter2.STEPS + 1
+
+local number_of = {}
+for number, name in ipairs(chapter2.STEPS) do
+  number_of[name] = number
+end
+
+--- Returns the step to show, given the one shown so far and what was observed.
+---
+--- The result never goes back, so spending the stone on crafting does not send
+--- the player to gather it again.
+---@param step integer
+---@param observed Chapter2Observation
+---@return integer
+function chapter2.advance(step, observed)
+  local reached = number_of.stone
+  if observed.working_pairs >= chapter2.PAIR_GOAL then
+    reached = chapter2.DONE
+  elseif observed.drills > 0 and observed.furnaces > 0 then
+    reached = number_of.second
+  elseif observed.stone >= chapter2.STONE_GOAL then
+    reached = number_of.craft
+  end
+  return math.max(step, reached)
+end
+
+return chapter2
