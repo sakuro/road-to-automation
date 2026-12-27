@@ -1,0 +1,2 @@
+-- Runtime code of the "First Factory" scenario. It lives outside the scenario
+-- folder because a save keeps its own copy of the scenario's files.

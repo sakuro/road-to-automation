@@ -31,3 +31,7 @@
 /tasks/ export-ignore
 /tools/ export-ignore
 /doc/ export-ignore
+
+/scenarios/*/blueprint.zip export-ignore=false binary
+/scenarios/*/description.json export-ignore=false
+/scenarios/*/locale/*/*.cfg export-ignore=false
