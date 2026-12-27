@@ -56,7 +56,6 @@ end
 local function render(player, observed)
   local reached = storage.chapter1_step
   local step = storage.chapter1_viewed[player.index] or reached
-  local done = step == chapter1.DONE
   local key = chapter1.STEPS[step] or "done"
 
   local count, goal_count = math.min(observed.plates, chapter1.PLATE_GOAL), chapter1.PLATE_GOAL
@@ -68,7 +67,7 @@ local function render(player, observed)
     title = { "road-to-automation.chapter1-title", math.min(step, chapter1.DONE - 1), chapter1.DONE - 1 },
     goal = { "road-to-automation.chapter1-goal-" .. key, count, goal_count },
     reason = { "road-to-automation.chapter1-reason-" .. key },
-    how = not done and { "road-to-automation.chapter1-how-" .. key } or "",
+    how = { "road-to-automation.chapter1-how-" .. key },
     has_previous = step > 1,
     has_next = step < reached,
   })
