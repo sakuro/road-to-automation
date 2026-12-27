@@ -68,9 +68,61 @@ Changelog is managed by `factorix mod changelog` and follows Factorio's changelo
 
 Do not create a section for the next release version directly; version bumping is handled by the GitHub Actions release workflow.
 
+# Scenario mod
+
+Road to Automation is a tutorial for new players, shipped as a scenario mod. Its design lives in `doc/design.md` (Japanese). Read the sections relevant to a task before starting it.
+
+## Working with the design document
+
+- `決定事項` lists settled decisions. Do not change or work around one without asking.
+- Sections marked `（案）` are proposals. Follow them by default; when one turns out not to work, say so and suggest an alternative.
+- `未決事項と確認すること` lists open questions. When work answers one, remove it from the list and write the answer into the section it affects, in the same pull request.
+- The API facts in the document come from the online reference, not from a running game. Verify one before building on it.
+- What to teach is chosen narrowly: only what a player cannot progress without, or loses a lot by not knowing. Do not add teaching content that is not in the document; propose it instead.
+
+## Target
+
+Factorio 2.1, base game only. The expansions are declared incompatible in `info.json`, and the scenario refuses to start, naming the mods to disable, when any other mod is active. Do not use expansion prototypes or features.
+
+## Scenario layout
+
+- `scenarios/<name>/control.lua` contains a single `require` of the real code under `lib/`, e.g. `require("__road-to-automation__/lib/first-factory")`. A save keeps its own copy of the scenario's files, so code placed there cannot be fixed by a mod update.
+- `scenarios/<name>/locale/` holds only the scenario's name and description, for the same reason. All other text goes in the mod's `locale/`.
+- The mod's own `control.lua` also runs in ordinary freeplay. Keep tutorial logic out of it, or leave the file out.
+- Scenarios cannot define prototypes. Custom inputs and the like go in `prototypes/`.
+- `scenarios/<name>/blueprint.zip` is the map. It is made by hand in the map editor; do not generate or edit it. Resource amounts are set by script at the start, from values kept in `lib/`, so change those instead of the map.
+
+`.gitattributes` excludes every file from the archive unless listed. The scenario files need the lines given in `doc/design.md` ("雛形に加える変更"). After adding a new kind of file, commit, run `mise run build`, and check `unzip -l dist/*.zip`.
+
+## Judging player progress
+
+- Judge by result, not by whether the player used a particular control. A player who reaches the goal another way passes.
+- Keep the decision itself (given these counts and statuses, is the goal met?) as a pure function in `lib/`, covered by a spec. Reading the game state is a thin layer around it.
+- Poll with `script.on_nth_tick(60, ...)`, never every tick.
+
+## Checking against the real game
+
+- To check an API fact or a snippet, use the `factorio-rcon-eval` skill.
+- To run the scenario, commit, run `mise run install`, then `factorix launch -- --load-scenario road-to-automation/first-factory`.
+- `--test-scenario road-to-automation/<name>` runs a scenario headless until a script calls `script.finish_test(passed)`, and reports the result as the exit code. Confirm with `--help` that the installed version has it.
+- How the map feels to walk, how the interface looks, and whether a beginner understands it need a human. Ask for that check and say exactly what to look at.
+
+## Player-facing text
+
+- Write every string in both `en` and `ja`.
+- Use the in-game names of items and technologies, in both languages and in the documents. Science packs are "automation science pack" / 「自動化サイエンスパック」 and so on, not "red science" / 「赤サイエンス」.
+- In Japanese, a furnace is 「炉」 and the `production` tab is 「完成品」.
+- Do not write key names or crafting-tab names literally. Use `__CONTROL__...__` and `[item-group=...]` so they match the player's settings and language.
+- Show one goal at a time, with a few words on why it matters. No story.
+
+## Language
+
+Write commits, pull requests, code comments, `README.md`, and this file in English. Write `doc/design.md` in Japanese.
+
 # Document Map
 
-- README.md: Project overview
+- README.md: Project overview; also published as the mod portal description
+- doc/design.md: Design of the tutorial (Japanese): decisions, chapters, map, detection, open questions
 - CONTRIBUTING.md: Development setup and pull request guidelines
 - .scaffold-sync.json / .scaffold-sync.paths: scaffold-drift sync state and tracked-path list; do not delete (see CONTRIBUTING.md "Scaffold drift")
 
