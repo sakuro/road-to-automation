@@ -14,6 +14,7 @@ local function observe()
   local force = game.forces.player
   local observed = {
     plates = force.get_item_production_statistics(surface).get_input_count("iron-plate"),
+    drill_on_iron = false,
     drill_feeds_furnace = false,
     both_fueled = false,
   }
@@ -25,9 +26,12 @@ local function observe()
     local tile = { math.floor(drop.x) + 0.5, math.floor(drop.y) + 0.5 }
     local target = surface.find_entities_filtered({ position = tile, name = "stone-furnace" })[1]
     local ore = drill.mining_target
-    if ore and ore.name == "iron-ore" and target then
-      observed.drill_feeds_furnace = true
-      observed.both_fueled = observed.both_fueled or (has_fuel(drill) and has_fuel(target))
+    if ore and ore.name == "iron-ore" then
+      observed.drill_on_iron = true
+      if target then
+        observed.drill_feeds_furnace = true
+        observed.both_fueled = observed.both_fueled or (has_fuel(drill) and has_fuel(target))
+      end
     end
   end
   return observed
@@ -44,7 +48,8 @@ local function update()
     goal_panel.show(
       player,
       { "road-to-automation.chapter1-goal-" .. key, plates, chapter1.PLATE_GOAL },
-      { "road-to-automation.chapter1-reason-" .. key }
+      { "road-to-automation.chapter1-reason-" .. key },
+      step ~= chapter1.DONE and { "road-to-automation.chapter1-how-" .. key } or ""
     )
   end
 end

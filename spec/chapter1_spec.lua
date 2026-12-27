@@ -1,7 +1,7 @@
 local chapter1 = require("lib.chapter1")
 
 local function state(overrides)
-  local result = { plates = 0, drill_feeds_furnace = false, both_fueled = false }
+  local result = { plates = 0, drill_on_iron = false, drill_feeds_furnace = false, both_fueled = false }
   for key, value in pairs(overrides or {}) do
     result[key] = value
   end
@@ -9,20 +9,24 @@ local function state(overrides)
 end
 
 describe("chapter1.advance", function()
-  it("starts at placing the drill and the furnace", function()
+  it("starts at placing the drill", function()
     assert.are.equal(1, chapter1.advance(1, state()))
   end)
 
+  it("asks for the furnace once the drill is on iron", function()
+    assert.are.equal(2, chapter1.advance(1, state({ drill_on_iron = true })))
+  end)
+
   it("asks for fuel once the drill feeds a furnace", function()
-    assert.are.equal(2, chapter1.advance(1, state({ drill_feeds_furnace = true })))
+    assert.are.equal(3, chapter1.advance(2, state({ drill_feeds_furnace = true })))
   end)
 
   it("asks for plates once both machines have fuel", function()
-    assert.are.equal(3, chapter1.advance(2, state({ drill_feeds_furnace = true, both_fueled = true })))
+    assert.are.equal(4, chapter1.advance(3, state({ drill_feeds_furnace = true, both_fueled = true })))
   end)
 
   it("does not go back when the fuel runs out", function()
-    assert.are.equal(3, chapter1.advance(3, state({ drill_feeds_furnace = true })))
+    assert.are.equal(4, chapter1.advance(4, state({ drill_feeds_furnace = true })))
   end)
 
   it("completes on the plate count from any step", function()
