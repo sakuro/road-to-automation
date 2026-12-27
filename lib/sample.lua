@@ -49,6 +49,19 @@ local function create()
   -- An inserter's direction points at where it takes from.
   parts.inserter = build("burner-inserter", 0.5, 1.5, defines.direction.north)
   parts.furnace = build("stone-furnace", 1, 3)
+  -- A camera shows no hover information, so the two sides are written into the
+  -- world.
+  for key, target in pairs({ take = parts.inserter.pickup_position, put = parts.inserter.drop_position }) do
+    rendering.draw_text({
+      text = { "road-to-automation.sample-" .. key },
+      surface = surface,
+      target = { -0.3, target.y },
+      color = { 1, 0.8, 0.2 },
+      scale = 2,
+      alignment = "right",
+      vertical_alignment = "middle",
+    })
+  end
   storage.sample = parts
 end
 
