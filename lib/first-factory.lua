@@ -82,6 +82,11 @@ local function update()
     storage.chapter1_step = step
     storage.chapter1_viewed = {}
   end
+  -- Not on the first tick, so that the window follows the introduction instead
+  -- of appearing along with it.
+  if game.tick == 0 then
+    return
+  end
   for _, player in pairs(game.players) do
     render(player, observed)
   end
@@ -101,7 +106,12 @@ script.on_event(defines.events.on_player_created, function(event)
   local view = player.game_view_settings
   view.show_research_info = false
   player.game_view_settings = view
-  update()
+  local introduction = { "road-to-automation.introduction" }
+  if game.is_multiplayer() then
+    player.print(introduction)
+  else
+    game.show_message_dialog({ text = introduction })
+  end
 end)
 
 -- Polling alone would make the first goal feel unresponsive, or miss a player
