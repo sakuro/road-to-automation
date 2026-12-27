@@ -1,0 +1,78 @@
+-- The window that shows a goal, why it matters, and how to do it, with buttons
+-- to read earlier goals again.
+local goal_panel = {}
+
+local NAME = "road-to-automation-goal"
+local PREVIOUS = NAME .. "-previous"
+
+---@class GoalContent
+---@field title LocalisedString
+---@field goal LocalisedString
+---@field reason LocalisedString
+---@field how LocalisedString
+---@field has_previous boolean
+---@field has_next boolean
+local NEXT = NAME .. "-next"
+
+local function add_button(titlebar, name, sprite, tooltip)
+  titlebar.add({
+    type = "sprite-button",
+    name = name,
+    style = "frame_action_button",
+    sprite = sprite,
+    tooltip = tooltip,
+  })
+end
+
+local function create(player)
+  local frame = player.gui.screen.add({ type = "frame", name = NAME, direction = "vertical" })
+  frame.location = { 8 * player.display_scale, 120 * player.display_scale }
+
+  local titlebar = frame.add({ type = "flow", name = "titlebar" })
+  titlebar.drag_target = frame
+  titlebar.add({ type = "label", name = "title", style = "frame_title", ignored_by_interaction = true })
+  local handle =
+    titlebar.add({ type = "empty-widget", style = "draggable_space_header", ignored_by_interaction = true })
+  handle.style.horizontally_stretchable = true
+  handle.style.height = 24
+  add_button(titlebar, PREVIOUS, "utility/backward_arrow", { "road-to-automation.previous-goal" })
+  add_button(titlebar, NEXT, "utility/forward_arrow", { "road-to-automation.next-goal" })
+
+  local body =
+    frame.add({ type = "frame", name = "body", style = "inside_shallow_frame_with_padding", direction = "vertical" })
+  body.style.width = 360
+  for _, name in ipairs({ "goal", "reason", "how" }) do
+    local label = body.add({ type = "label", name = name })
+    label.style.single_line = false
+  end
+  body.goal.style.font = "default-bold"
+  body.how.style.top_margin = 8
+  return frame
+end
+
+--- Creates or updates the window of one player.
+---@param player LuaPlayer
+---@param content GoalContent
+function goal_panel.show(player, content)
+  local frame = player.gui.screen[NAME] or create(player)
+  frame.titlebar.title.caption = content.title
+  frame.titlebar[PREVIOUS].enabled = content.has_previous
+  frame.titlebar[NEXT].enabled = content.has_next
+  frame.body.goal.caption = content.goal
+  frame.body.reason.caption = content.reason
+  frame.body.how.caption = content.how
+end
+
+--- Tells which way a clicked element browses the goals.
+---@param element LuaGuiElement
+---@return integer? delta -1 or 1, or nil for any other element
+function goal_panel.delta(element)
+  if element.name == PREVIOUS then
+    return -1
+  elseif element.name == NEXT then
+    return 1
+  end
+  return nil
+end
+
+return goal_panel
