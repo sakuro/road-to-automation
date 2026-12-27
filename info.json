@@ -1,11 +1,15 @@
 {
   "name": "road-to-automation",
   "version": "0.0.1",
-  "title": "Road To Automation",
+  "title": "Road to Automation: A Beginner's Tutorial",
   "author": "sakuro",
-  "description": "Road To Automation",
+  "description": "A tutorial for new players: from smelting by hand to designing your own science pack production.",
   "factorio_version": "2.1",
   "dependencies": [
-    "base >= 2.1"
+    "base >= 2.1",
+    "! space-age",
+    "! quality",
+    "! elevated-rails",
+    "! recycler"
   ]
 }

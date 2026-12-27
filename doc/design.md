@@ -210,6 +210,8 @@ Altの単押し（Altモードの切り替え）と混同しやすいため、Al
 
 ### 作り方
 
+`blueprint.zip` がないと、開始時に資源などのマップ設定の画面が出る（2.1.28のキャンペーンのレベルで確認。シナリオでは未確認）。
+
 マップエディタで手作りする。鉱床の距離や空き地の条件が細かく、自動生成で条件に合うマップを探すのは現実的でないため、自動生成は下地の地形にだけ使う。
 
 1. 試作（1〜2章）：64×64タイルをエディタで一から描く。見た目は気にせず、距離と空き地の広さだけを確かめる。鉄と石炭の間は12タイルほど空けて始め、実際に炉の列を置いて調整する。
@@ -275,6 +277,7 @@ doc/design.md                 このファイル
 ### シナリオとmodの分担
 
 - シナリオの `control.lua` は、mod側の本体を読み込む1行だけにする。例：`require("__road-to-automation__/lib/first-factory")`
+- この方法で読み込んだ `lib/` のファイルの中では、`require("lib.foo")` でmod側のファイルが読み込まれる（2.1.28の実機で確認）。
 - セーブにはシナリオのスクリプトの写しが残る。本体をシナリオ側に置くと、modを修正しても既存のセーブには届かない。
 - シナリオ側の翻訳ファイルも写しが残るため、名前と説明だけを置き、残りはmod側に置く。
 - mod側の `control.lua` は通常のフリープレイでも動くため、チュートリアルの処理は置かない。
@@ -300,6 +303,14 @@ doc/design.md                 このファイル
 /scenarios/*/description.json export-ignore=false
 /scenarios/*/locale/*/*.cfg export-ignore=false
 ```
+
+### キャンペーンを使わない理由
+
+キャンペーンにすれば本編と石油編が一覧の1項目にまとまるが、次の理由でシナリオにする（2.1.28の実機で確認）。
+
+- 一覧の表示が「mod名/内部名/キャンペーン名」になり、欄に収まらない。
+- 2番目のレベルは、前のレベルをクリアするまで選べない。
+- `--load-scenario` でレベルを開始できず、自動テストにも手間がかかる。
 
 ### 見本の表示
 
@@ -357,7 +368,7 @@ Space Ageを持つ初心者は、拡張を無効にして再起動する手間�
 
 第一候補は「Road to Automation」（自動化への道）。ゲームの核である自動化を示し、初心者にも通じ、同じmodに収める石油編も包める。名前だけではチュートリアルだと分かりにくいため、副題を付け、Mod Portalの概要文にも「tutorial」を入れる。
 
-- 表示名：Road to Automation: A Beginner's Tutorial／自動化への道：初心者向けチュートリアル
+- 表示名：Mod Portal（`info.json` の `title`）は Road to Automation: A Beginner's Tutorial。ゲーム内（ロケールの `[mod-name]`）は Road to Automation／自動化への道。新規ゲームの一覧は「mod名/シナリオ名」の形で、欄が狭いため副題を付けず、チュートリアルであることはシナリオの説明文で伝える。
 - 内部名：`road-to-automation`
 - シナリオ名：本編は First Factory（はじめての工場）、石油編は Oil Processing（石油精製）
 - 他の候補：Ready for Freeplay: Automation Tutorial、Road to Freeplay、Hands Off: An Automation Tutorial、Freeplay Primer
@@ -378,10 +389,9 @@ Space Ageを持つ初心者は、拡張を無効にして再起動する手間�
 - 研究前の物や手で作れない物を製作メニューで検索した時、どう表示されるか。
 - `description.json` の `is-main-game` で、フリープレイと同じ欄にシナリオを出せるか。
 - Factoriopediaに、解説用の独自の項目を載せられるか。
-- シナリオから読み込んだ `lib/` のファイルの中で、`require("lib.foo")` がmod側のファイルを見つけるか。
 - 技術を隠した時に、技術画面やFactoriopediaでどう見えるか。
 - `[item-group=...]` のタグと翻訳キーで、タブ名が各言語の表示どおりに出るか。
-- mod名を第一候補で確定するか。公開前に、Mod Portalで同名や類似のmodがないかを確認する。
+- mod名を第一候補で確定するか。同じ内部名のmodがないことは確認済み。公開前に、Mod Portalで類似のmodがないかを確認する。
 
 ## 次の作業
 
