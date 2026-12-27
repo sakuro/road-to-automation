@@ -41,6 +41,10 @@ local function create()
     local belt = build("transport-belt", x + 0.5, 0.5, defines.direction.east)
     parts.first = parts.first or belt
     parts.last = belt
+    -- Ore is already on the way when the window opens.
+    for _, position in ipairs({ 0, 0.5 }) do
+      belt.get_transport_line(2).insert_at(position, { name = "iron-ore", count = 1 })
+    end
   end
   -- An inserter's direction points at where it takes from.
   parts.inserter = build("burner-inserter", 0.5, 1.5, defines.direction.north)

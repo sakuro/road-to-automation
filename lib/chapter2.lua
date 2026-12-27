@@ -17,7 +17,7 @@ chapter2.PAIR_GOAL = 2
 
 --- Belts and inserters to have ready before the furnaces are moved. The belt
 --- count is a guide, since it depends on where the furnaces go.
-chapter2.BELT_GOAL = 10
+chapter2.BELT_GOAL = 20
 chapter2.INSERTER_GOAL = 2
 
 --- The goals in the order they are shown, by the names used in the locale.
