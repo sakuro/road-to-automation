@@ -8,9 +8,9 @@ local chapter1 = {}
 ---@field drill_feeds_furnace boolean
 ---@field both_fueled boolean
 
---- Number of iron plates that completes the chapter. It matches the count that
---- unlocks steam power.
-chapter1.PLATE_GOAL = 50
+--- Number of iron plates that completes the chapter. It is below the 50 that
+--- unlock steam power, because waiting for 50 with one drill felt too long.
+chapter1.PLATE_GOAL = 30
 
 --- Number of iron ore to mine by hand before the drill is introduced.
 chapter1.ORE_GOAL = 5
