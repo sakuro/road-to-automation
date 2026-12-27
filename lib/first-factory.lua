@@ -13,6 +13,7 @@ local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
   local observed = {
+    hand_mined = storage.hand_mined,
     plates = force.get_item_production_statistics(surface).get_input_count("iron-plate"),
     drill_on_iron = false,
     drill_feeds_furnace = false,
@@ -37,22 +38,44 @@ local function observe()
   return observed
 end
 
+local function render(player, observed)
+  local reached = storage.chapter1_step
+  local step = storage.chapter1_viewed[player.index] or reached
+  local done = step == chapter1.DONE
+  local key = done and "done" or tostring(step)
+
+  local count, goal_count = math.min(observed.plates, chapter1.PLATE_GOAL), chapter1.PLATE_GOAL
+  if step == 1 then
+    count, goal_count = math.min(storage.hand_mined, chapter1.ORE_GOAL), chapter1.ORE_GOAL
+  end
+
+  goal_panel.show(player, {
+    title = { "road-to-automation.chapter1-title", math.min(step, chapter1.DONE - 1), chapter1.DONE - 1 },
+    goal = { "road-to-automation.chapter1-goal-" .. key, count, goal_count },
+    reason = { "road-to-automation.chapter1-reason-" .. key },
+    how = not done and { "road-to-automation.chapter1-how-" .. key } or "",
+    has_previous = step > 1,
+    has_next = step < reached,
+  })
+end
+
 local function update()
   local observed = observe()
-  storage.chapter1_step = chapter1.advance(storage.chapter1_step or 1, observed)
-
-  local step = storage.chapter1_step
-  local key = step == chapter1.DONE and "done" or tostring(step)
-  local plates = math.min(observed.plates, chapter1.PLATE_GOAL)
+  local step = chapter1.advance(storage.chapter1_step or 1, observed)
+  if step ~= storage.chapter1_step then
+    -- A new goal takes over from whatever the player was reading.
+    storage.chapter1_step = step
+    storage.chapter1_viewed = {}
+  end
   for _, player in pairs(game.players) do
-    goal_panel.show(
-      player,
-      { "road-to-automation.chapter1-goal-" .. key, plates, chapter1.PLATE_GOAL },
-      { "road-to-automation.chapter1-reason-" .. key },
-      step ~= chapter1.DONE and { "road-to-automation.chapter1-how-" .. key } or ""
-    )
+    render(player, observed)
   end
 end
+
+script.on_init(function()
+  storage.hand_mined = 0
+  storage.chapter1_viewed = {}
+end)
 
 script.on_event(defines.events.on_player_created, function(event)
   local player = assert(game.get_player(event.player_index))
@@ -64,6 +87,22 @@ script.on_event(defines.events.on_player_created, function(event)
   view.show_research_info = false
   player.game_view_settings = view
   update()
+end)
+
+script.on_event(defines.events.on_player_mined_entity, function(event)
+  if event.entity.name == "iron-ore" then
+    storage.hand_mined = storage.hand_mined + 1
+    update()
+  end
+end)
+
+script.on_event(defines.events.on_gui_click, function(event)
+  local delta = goal_panel.delta(event.element)
+  if delta then
+    local shown = storage.chapter1_viewed[event.player_index] or storage.chapter1_step
+    storage.chapter1_viewed[event.player_index] = chapter1.browse(shown, delta, storage.chapter1_step)
+    update()
+  end
 end)
 
 script.on_nth_tick(60, update)
