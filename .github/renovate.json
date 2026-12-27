@@ -1,0 +1,62 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "minimumReleaseAge": "3 days",
+  "automerge": true,
+  "platformAutomerge": true,
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "matchDepNames": ["sakuro/git-hooks"],
+      "minimumReleaseAge": null
+    },
+    {
+      "matchManagers": ["mise"],
+      "matchDepNames": ["lua"],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/\\.pkl$/"],
+      "matchStrings": [
+        "package://github.com/sakuro/git-hooks/releases/download/v(?<currentValue>[^/]+)/git-hooks@[^#\"]+"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "sakuro/git-hooks"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/mise\\.toml$/"],
+      "matchStrings": [
+        "luarocks install --local busted (?<currentValue>[0-9.]+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "lunarmodules/busted",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/mise\\.toml$/"],
+      "matchStrings": [
+        "luarocks install --local luacheck (?<currentValue>[0-9.]+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "lunarmodules/luacheck",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/install-gh-actions-lock$/"],
+      "matchStrings": [
+        "gh extension install github/gh-actions-lock --pin (?<currentValue>v[0-9.]+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "github/gh-actions-lock"
+    }
+  ]
+}

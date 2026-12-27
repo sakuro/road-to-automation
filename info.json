@@ -1,0 +1,11 @@
+{
+  "name": "road-to-automation",
+  "version": "0.0.1",
+  "title": "Road To Automation",
+  "author": "sakuro",
+  "description": "Road To Automation",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1"
+  ]
+}
