@@ -357,7 +357,7 @@ Space Ageを持つ初心者は、拡張を無効にして再起動する手間�
 
 第一候補は「Road to Automation」（自動化への道）。ゲームの核である自動化を示し、初心者にも通じ、同じmodに収める石油編も包める。名前だけではチュートリアルだと分かりにくいため、副題を付け、Mod Portalの概要文にも「tutorial」を入れる。
 
-- 表示名：Road to Automation: A Beginner's Tutorial／自動化への道：初心者向けチュートリアル
+- 表示名：Mod Portal（`info.json` の `title`）は Road to Automation: A Beginner's Tutorial。ゲーム内（ロケールの `[mod-name]`）は Road to Automation／自動化への道。新規ゲームの一覧は「mod名/シナリオ名」の形で、欄が狭いため副題を付けず、チュートリアルであることはシナリオの説明文で伝える。
 - 内部名：`road-to-automation`
 - シナリオ名：本編は First Factory（はじめての工場）、石油編は Oil Processing（石油精製）
 - 他の候補：Ready for Freeplay: Automation Tutorial、Road to Freeplay、Hands Off: An Automation Tutorial、Freeplay Primer
@@ -381,7 +381,7 @@ Space Ageを持つ初心者は、拡張を無効にして再起動する手間�
 - シナリオから読み込んだ `lib/` のファイルの中で、`require("lib.foo")` がmod側のファイルを見つけるか。
 - 技術を隠した時に、技術画面やFactoriopediaでどう見えるか。
 - `[item-group=...]` のタグと翻訳キーで、タブ名が各言語の表示どおりに出るか。
-- mod名を第一候補で確定するか。公開前に、Mod Portalで同名や類似のmodがないかを確認する。
+- mod名を第一候補で確定するか。同じ内部名のmodがないことは確認済み。公開前に、Mod Portalで類似のmodがないかを確認する。
 
 ## 次の作業
 
