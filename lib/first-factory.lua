@@ -197,6 +197,14 @@ script.on_event(defines.events.on_player_mined_entity, function(event)
   end
 end)
 
+-- Steam power unlocks by itself while the player is still busy with iron, so
+-- say that the game's notice about it calls for nothing.
+script.on_event(defines.events.on_research_finished, function(event)
+  if event.research.name == "steam-power" then
+    game.print({ "road-to-automation.steam-power-later" })
+  end
+end)
+
 -- Crafting and taking out items should show at once, not on the next poll.
 script.on_event(defines.events.on_player_main_inventory_changed, function()
   if storage.chapter == 2 then
