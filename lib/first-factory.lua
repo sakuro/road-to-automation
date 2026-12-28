@@ -448,6 +448,17 @@ local function show_research_info()
   end
 end
 
+-- Lets players look up what they have not researched yet. Only once for each
+-- player, so that their own choice in Factoriopedia stays.
+local function show_unresearched(player)
+  -- Missing from saves made before this was added.
+  storage.unresearched_shown = storage.unresearched_shown or {}
+  if not storage.unresearched_shown[player.index] then
+    storage.unresearched_shown[player.index] = true
+    player.hide_locked_prototypes_in_factoriopedia = false
+  end
+end
+
 local function update()
   -- Already done in a new game; this is for saves from before it was.
   limit_research(game.forces.player)
@@ -473,6 +484,7 @@ local function update()
   -- Missing from saves made before the sounds were added.
   storage.seen = storage.seen or {}
   for _, player in pairs(game.players) do
+    show_unresearched(player)
     render(player, observed)
   end
 end
