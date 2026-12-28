@@ -154,7 +154,8 @@ function sample.toggle(player, kind)
     create()
   end
   local frame = player.gui.screen.add({ type = "frame", name = WINDOW, direction = "vertical", tags = { kind = kind } })
-  frame.location = { 400 * player.display_scale, 120 * player.display_scale }
+  -- To the right of the goal window.
+  frame.location = { 524 * player.display_scale, 120 * player.display_scale }
 
   local titlebar = frame.add({ type = "flow", name = "titlebar" })
   titlebar.drag_target = frame
