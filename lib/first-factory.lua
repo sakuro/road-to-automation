@@ -56,6 +56,21 @@ local function count_keys(set)
   return count
 end
 
+-- Tells whether coal is on a belt or about to enter it. A drill sends coal at a
+-- multiple of the polling interval, so a look at one tile could miss every
+-- piece. A belt moves less than two tiles between polls, so two tiles suffice.
+local function coal_arrives(belt)
+  if carries(belt, "coal") then
+    return true
+  end
+  for _, source in ipairs(belt.belt_neighbours.inputs) do
+    if carries(source, "coal") then
+      return true
+    end
+  end
+  return false
+end
+
 -- Looks at what the burner inserters do, wherever the player put them.
 local function observe_inserters(surface, force)
   local smelting, with_coal, emptied = {}, {}, {}
@@ -69,7 +84,7 @@ local function observe_inserters(surface, force)
         smelting[id] = true
       end
       -- Coal comes by only now and then, so remember having seen it.
-      if carries(belt, "coal") then
+      if coal_arrives(belt) then
         storage.coal_seen[id] = true
       end
       with_coal[id] = storage.coal_seen[id]
