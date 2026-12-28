@@ -6,6 +6,7 @@ local chapter2 = require("lib.chapter2")
 local chapter3 = require("lib.chapter3")
 local chapter4 = require("lib.chapter4")
 local chapter5 = require("lib.chapter5")
+local chapter6 = require("lib.chapter6")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
 local sample = require("lib.sample")
@@ -174,16 +175,17 @@ local function observe_assemblers(surface, force)
   return gears, packs, assembled
 end
 
+local function can_run(inserter)
+  if inserter.burner then
+    return has_fuel(inserter)
+  end
+  return inserter.is_connected_to_electric_network() and inserter.energy > 0
+end
+
 local function count_lab_inserters(surface, force)
   local count = 0
   for _, inserter in ipairs(surface.find_entities_filtered({ type = "inserter", force = force })) do
-    local runs
-    if inserter.burner then
-      runs = has_fuel(inserter)
-    else
-      runs = inserter.is_connected_to_electric_network() and inserter.energy > 0
-    end
-    if runs and find_at(surface, inserter.drop_position, { name = "lab" }) then
+    if can_run(inserter) and find_at(surface, inserter.drop_position, { name = "lab" }) then
       count = count + 1
     end
   end
@@ -196,6 +198,45 @@ local function research_started(force, name)
   return technology.researched
     or technology.saved_progress > 0
     or (current ~= nil and current.name == name and force.research_progress > 0)
+end
+
+local function research_chosen(force, name)
+  if research_started(force, name) then
+    return true
+  end
+  for _, technology in ipairs(force.research_queue) do
+    if technology.name == name then
+      return true
+    end
+  end
+  return false
+end
+
+-- Counts the boilers that burn coal which an inserter takes from a belt or a chest.
+local function count_fed_boilers(surface, force)
+  local fed = {}
+  for _, inserter in ipairs(surface.find_entities_filtered({ type = "inserter", force = force })) do
+    local boiler = find_at(surface, inserter.drop_position, { name = "boiler" })
+    if boiler and has_fuel(boiler) and can_run(inserter) then
+      local belt = find_at(surface, inserter.pickup_position, { type = "transport-belt" })
+      local chest = find_at(surface, inserter.pickup_position, { type = "container" })
+      if belt and coal_arrives(belt) or chest and chest.get_item_count("coal") > 0 then
+        fed[boiler.unit_number] = true
+      end
+    end
+  end
+  return count_keys(fed)
+end
+
+local function count_electric_iron_drills(surface, force)
+  local count = 0
+  for _, drill in ipairs(surface.find_entities_filtered({ name = "electric-mining-drill", force = force })) do
+    local ore = drill.mining_target
+    if ore and ore.name == "iron-ore" and drill.is_connected_to_electric_network() and drill.energy > 0 then
+      count = count + 1
+    end
+  end
+  return count
 end
 
 local function count_steamed_engines(surface, force)
@@ -256,6 +297,10 @@ local function observe()
     lab_inserters = count_lab_inserters(surface, force),
     drill_research_started = research_started(force, chapter5.RESEARCH),
     assembled_packs = assembled_packs,
+    next_research_chosen = research_chosen(force, chapter6.RESEARCH),
+    electric_drills = owned("electric-mining-drill"),
+    fed_boilers = count_fed_boilers(surface, force),
+    electric_iron_drills = count_electric_iron_drills(surface, force),
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
@@ -357,6 +402,12 @@ local function counts(key, observed)
     return { of(observed.pack_assemblers, 1) }
   elseif key == "automate" then
     return { of(observed.assembled_packs, chapter5.PACK_GOAL) }
+  elseif key == "electric-drills" then
+    return { of(observed.electric_drills, chapter6.DRILL_GOAL) }
+  elseif key == "feed-boiler" then
+    return { of(observed.fed_boilers, 1) }
+  elseif key == "electrify" then
+    return { of(observed.electric_iron_drills, chapter6.IRON_DRILL_GOAL) }
   end
   return {}
 end
@@ -370,16 +421,16 @@ local TABS = { "production", "logistics" }
 
 -- The goals whose hint names the button that starts a research. The game's own
 -- text can only be reached from here, not from our locale files.
-local STARTS_RESEARCH = { research = true, supply = true }
+local STARTS_RESEARCH = { research = true, supply = true, ["next-research"] = true }
 
--- The game's own word that a hint refers to, if any.
-local function hint_word(chapter, key)
+-- The game's own words that a hint refers to.
+local function hint_words(chapter, key)
   if STARTS_RESEARCH[key] then
-    return { "gui-technology-preview.start-research" }
+    -- The button changes to the second one while another research is running.
+    return { "gui-technology-preview.start-research" }, { "gui-technology-preview.enqueue-research" }
   elseif TABS[chapter] then
     return { "item-group-name." .. TABS[chapter] }
   end
-  return nil
 end
 
 local function shown_goal(player)
@@ -397,7 +448,7 @@ local function render(player, observed)
     title = { prefix .. "title", math.min(step, last), last },
     goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) },
     reason = { prefix .. "reason-" .. key },
-    how = { prefix .. "how-" .. key, hint_word(chapter, key) },
+    how = { prefix .. "how-" .. key, hint_words(chapter, key) },
     has_previous = position > 1,
     has_next = position < reached_position(),
     next_chapter = chapter == storage.chapter and key == "done" and CHAPTERS[chapter + 1] and chapter + 1 or nil,
@@ -485,6 +536,11 @@ local function update()
   end
   if chapter == 5 and chapter5.offers_research(reached_step(5)) then
     offer_research(game.forces.player, chapter5.RESEARCH)
+  end
+  if chapter == 6 then
+    for _, name in ipairs(chapter6.TECHNOLOGIES) do
+      offer_research(game.forces.player, name)
+    end
   end
   if reached_position() ~= before then
     -- A new goal takes over from whatever the player was reading.
