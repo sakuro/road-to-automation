@@ -3,6 +3,7 @@
 
 local chapter1 = require("lib.chapter1")
 local chapter2 = require("lib.chapter2")
+local chapter3 = require("lib.chapter3")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
 local sample = require("lib.sample")
@@ -106,10 +107,49 @@ local function observe_inserters(surface, force)
   }
 end
 
+local function makes_iron(furnace)
+  local recipe = furnace.get_recipe()
+  local previous = furnace.previous_recipe
+  local name = recipe and recipe.name or previous and previous.name.name
+  return name == "iron-plate"
+end
+
+-- Looks at the electric inserters that have power and gather iron plates.
+local function observe_powered_inserters(surface, force)
+  local furnaces, chest_inserters = {}, 0
+  for _, inserter in ipairs(surface.find_entities_filtered({ name = "inserter", force = force })) do
+    if inserter.is_connected_to_electric_network() and inserter.energy > 0 then
+      local furnace = find_at(surface, inserter.pickup_position, { name = "stone-furnace" })
+      if furnace and makes_iron(furnace) then
+        furnaces[furnace.unit_number] = true
+      end
+      local chest = find_at(surface, inserter.drop_position, { type = "container" })
+      if chest and chest.get_item_count("iron-plate") > 0 then
+        chest_inserters = chest_inserters + 1
+      end
+    end
+  end
+  return count_keys(furnaces), chest_inserters
+end
+
+local function count_steamed_engines(surface, force)
+  local count = 0
+  for _, engine in ipairs(surface.find_entities_filtered({ name = "steam-engine", force = force })) do
+    if engine.get_fluid_count("steam") > 0 then
+      count = count + 1
+    end
+  end
+  return count
+end
+
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
   local inserters = observe_inserters(surface, force)
+  local powered_furnaces, powered_chest_inserters = observe_powered_inserters(surface, force)
+  local function owned(name)
+    return count_held(name) + surface.count_entities_filtered({ name = name, force = force })
+  end
   local observed = {
     near_iron = near_iron(),
     hand_mined = storage.hand_mined,
@@ -120,14 +160,23 @@ local function observe()
     drill_on_iron = false,
     drill_feeds_furnace = false,
     working_pairs = 0,
-    belts = count_held("transport-belt") + surface.count_entities_filtered({ name = "transport-belt", force = force }),
-    inserters = count_held("burner-inserter")
-      + surface.count_entities_filtered({ name = "burner-inserter", force = force }),
+    belts = owned("transport-belt"),
+    inserters = owned("burner-inserter"),
     fed_furnaces = inserters.fed_furnaces,
     coal_furnaces = inserters.coal_furnaces,
     emptied_furnaces = inserters.emptied_furnaces,
     collected_plates = inserters.collected_plates,
     coal_stock = 0,
+    electronics = force.technologies["electronics"].researched,
+    copper_made = force.get_item_production_statistics(surface).get_input_count("copper-plate"),
+    pumps = owned("offshore-pump"),
+    boilers = owned("boiler"),
+    engines = owned("steam-engine"),
+    steamed_engines = count_steamed_engines(surface, force),
+    poles = owned("small-electric-pole"),
+    electric_inserters = owned("inserter"),
+    powered_furnaces = powered_furnaces,
+    powered_chest_inserters = powered_chest_inserters,
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
@@ -155,11 +204,20 @@ local function observe()
   return observed
 end
 
-local CHAPTERS = { chapter1, chapter2 }
+local CHAPTERS = progress.CHAPTERS
+
+local function step_key(chapter)
+  return "chapter" .. chapter .. "_step"
+end
+
+-- A save made before a chapter was added has no step for it yet.
+local function reached_step(chapter)
+  return storage[step_key(chapter)] or 1
+end
 
 local function reached_position()
   local chapter = storage.chapter
-  return progress.position(chapter, chapter == 1 and storage.chapter1_step or storage.chapter2_step)
+  return progress.position(chapter, reached_step(chapter))
 end
 
 -- The numbers a goal counts, for the goals that count something.
@@ -190,6 +248,20 @@ local function counts(key, observed)
   elseif key == "collect" then
     local furnaces, furnace_goal = of(observed.emptied_furnaces, chapter2.FURNACE_GOAL)
     return { furnaces, furnace_goal, of(observed.collected_plates, chapter2.PLATE_GOAL) }
+  elseif key == "copper" then
+    return { of(observed.copper_made, chapter3.COPPER_GOAL) }
+  elseif key == "machines" then
+    local pumps, pump_goal = of(observed.pumps, 1)
+    local boilers, boiler_goal = of(observed.boilers, 1)
+    return { pumps, pump_goal, boilers, boiler_goal, of(observed.engines, 1) }
+  elseif key == "power" then
+    return { of(observed.steamed_engines, 1) }
+  elseif key == "wiring" then
+    local poles, pole_goal = of(observed.poles, chapter3.POLE_GOAL)
+    return { poles, pole_goal, of(observed.electric_inserters, chapter3.INSERTER_GOAL) }
+  elseif key == "replace" then
+    local furnaces, furnace_goal = of(observed.powered_furnaces, chapter3.FURNACE_GOAL)
+    return { furnaces, furnace_goal, of(observed.powered_chest_inserters, chapter3.CHEST_GOAL) }
   end
   return {}
 end
@@ -197,7 +269,8 @@ end
 -- The goals whose hint comes with a working example.
 local SAMPLES = { arrange = "inserter", merge = "merge" }
 
--- The crafting tab that a chapter's hints name.
+-- The crafting tab that a chapter's hints name. From chapter 3 on, players find
+-- the tab by themselves.
 local TABS = { "production", "logistics" }
 
 local function shown_goal(player)
@@ -215,10 +288,10 @@ local function render(player, observed)
     title = { prefix .. "title", math.min(step, last), last },
     goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) },
     reason = { prefix .. "reason-" .. key },
-    how = { prefix .. "how-" .. key, { "item-group-name." .. TABS[chapter] } },
+    how = { prefix .. "how-" .. key, TABS[chapter] and { "item-group-name." .. TABS[chapter] } },
     has_previous = position > 1,
     has_next = position < reached_position(),
-    next_chapter = chapter == 1 and key == "done" and storage.chapter == 1,
+    next_chapter = chapter == storage.chapter and key == "done" and CHAPTERS[chapter + 1] and chapter + 1 or nil,
     has_sample = SAMPLES[key] ~= nil,
   })
   sample.keep_only(player, SAMPLES[key])
@@ -234,11 +307,8 @@ end
 local function update()
   local observed = observe()
   local before = reached_position()
-  if storage.chapter == 1 then
-    storage.chapter1_step = chapter1.advance(storage.chapter1_step, observed)
-  else
-    storage.chapter2_step = chapter2.advance(storage.chapter2_step, observed)
-  end
+  local chapter = storage.chapter
+  storage[step_key(chapter)] = CHAPTERS[chapter].advance(reached_step(chapter), observed)
   if reached_position() ~= before then
     -- A new goal takes over from whatever the player was reading.
     storage.viewed = {}
@@ -278,8 +348,6 @@ end)
 script.on_init(function()
   storage.hand_mined = 0
   storage.chapter = 1
-  storage.chapter1_step = 1
-  storage.chapter2_step = 1
   storage.viewed = {}
   storage.seen = {}
   storage.coal_seen = {}
@@ -307,7 +375,7 @@ end)
 -- Polling alone would make the first goal feel unresponsive, or miss a player
 -- who walks across the patch.
 script.on_event(defines.events.on_player_changed_position, function()
-  if chapter1.STEPS[storage.chapter1_step] == "walk" and near_iron() then
+  if chapter1.STEPS[reached_step(1)] == "walk" and near_iron() then
     update()
   end
 end)
@@ -319,11 +387,15 @@ script.on_event(defines.events.on_player_mined_entity, function(event)
   end
 end)
 
--- Steam power unlocks by itself while the player is still busy with iron, so
--- say that the game's notice about it calls for nothing.
+-- Technologies that unlock by themselves along the way. The game announces them
+-- without saying what to do, so a line of ours follows.
+local UNLOCK_NOTICES = { ["steam-power"] = "steam-power-later", electronics = "electronics-unlocked" }
+
 script.on_event(defines.events.on_research_finished, function(event)
-  if event.research.name == "steam-power" then
-    game.print({ "road-to-automation.steam-power-later" })
+  local notice = UNLOCK_NOTICES[event.research.name]
+  -- The examples run under a force of their own, which unlocks things too.
+  if notice and event.research.force.name == "player" then
+    game.print({ "road-to-automation." .. notice })
   end
 end)
 
@@ -332,7 +404,7 @@ script.on_event(defines.events.on_player_main_inventory_changed, update)
 
 script.on_event(defines.events.on_gui_click, function(event)
   if goal_panel.starts_next_chapter(event.element) then
-    storage.chapter = 2
+    storage.chapter = math.min(storage.chapter + 1, #CHAPTERS)
     storage.viewed = {}
     update()
     return

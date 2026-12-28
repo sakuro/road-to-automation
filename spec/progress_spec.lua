@@ -12,6 +12,17 @@ describe("progress", function()
     assert.are.equal(chapter1.DONE + 1, position)
     assert.are.same({ 2, 1 }, { progress.locate(position) })
   end)
+
+  it("locates every step of every chapter at its own position", function()
+    local expected = 0
+    for chapter, steps in ipairs(progress.CHAPTERS) do
+      for step = 1, steps.DONE do
+        expected = expected + 1
+        assert.are.equal(expected, progress.position(chapter, step))
+        assert.are.same({ chapter, step }, { progress.locate(expected) })
+      end
+    end
+  end)
 end)
 
 describe("progress.browse", function()
@@ -34,7 +45,7 @@ describe("progress.browse", function()
   end)
 
   it("announces the end of each chapter with its own sound", function()
-    for chapter, steps in ipairs({ require("lib.chapter1"), require("lib.chapter2") }) do
+    for chapter, steps in ipairs(progress.CHAPTERS) do
       local position = progress.position(chapter, steps.DONE)
       assert.are.equal("utility/achievement_unlocked", progress.cue(position, position - 1))
       assert.are.equal("utility/new_objective", progress.cue(position - 1, position - 2))
