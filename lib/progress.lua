@@ -8,12 +8,25 @@ local chapter5 = require("lib.chapter5")
 local chapter6 = require("lib.chapter6")
 local chapter7 = require("lib.chapter7")
 local chapter8 = require("lib.chapter8")
+local chapter9 = require("lib.chapter9")
 local finish = require("lib.finish")
 
 local progress = {}
 
---- The chapters in order, and the page that ends the main scenario.
-progress.CHAPTERS = { chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7, chapter8, finish }
+--- The chapters in order, with the page that ends the main scenario before the
+--- optional chapter.
+progress.CHAPTERS = {
+  chapter1,
+  chapter2,
+  chapter3,
+  chapter4,
+  chapter5,
+  chapter6,
+  chapter7,
+  chapter8,
+  finish,
+  chapter9,
+}
 
 --- Returns what the locale names of a chapter start with.
 ---@param chapter integer

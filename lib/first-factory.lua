@@ -9,9 +9,11 @@ local chapter5 = require("lib.chapter5")
 local chapter6 = require("lib.chapter6")
 local chapter7 = require("lib.chapter7")
 local chapter8 = require("lib.chapter8")
+local chapter9 = require("lib.chapter9")
 local finish = require("lib.finish")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
+local raid = require("lib.raid")
 local rate = require("lib.rate")
 local repair = require("lib.repair")
 local sample = require("lib.sample")
@@ -428,6 +430,10 @@ local function observe()
     stored_inserters = logistic.inserters,
     logistic_packs = logistic.packs,
     logistic_rate = logistic.rate,
+    turret_research = force.technologies[chapter9.RESEARCH].researched,
+    loaded_turrets = raid.count_loaded_turrets(surface, force),
+    raid_won = storage.raid_won == true,
+    defeated = raid.is_running() and chapter9.WAVE - raid.count_left() or storage.raid_won and chapter9.WAVE or 0,
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
@@ -550,6 +556,10 @@ local function counts(key, observed)
     return { of(observed.logistic_packs, 1) }
   elseif key == "pace" then
     return { of(observed.logistic_rate, chapter8.RATE_GOAL) }
+  elseif key == "turrets" then
+    return { of(observed.loaded_turrets, chapter9.TURRET_GOAL) }
+  elseif key == "raid" then
+    return { of(observed.defeated, chapter9.WAVE) }
   end
   return {}
 end
@@ -574,7 +584,11 @@ local STATUS_WORDS = {
 
 -- The words of the game or of our buttons that a hint refers to.
 local function hint_words(chapter, key)
-  if STARTS_RESEARCH[key] then
+  if key == "turret-research" then
+    return { "gui-technology-preview.start-research" }, { "airborne-pollutant-name.pollution" }
+  elseif key == "raid" then
+    return { "road-to-automation.raid-start" }
+  elseif STARTS_RESEARCH[key] then
     -- The button changes to the second one while another research is running.
     return { "gui-technology-preview.start-research" }, { "gui-technology-preview.enqueue-research" }
   elseif key == "visit" then
@@ -644,8 +658,19 @@ local function next_caption(chapter)
     return nil
   elseif following == finish then
     return { "road-to-automation.to-finish" }
+  elseif following == chapter9 then
+    return { "road-to-automation.to-defence" }
   end
   return { "road-to-automation.next-chapter", chapter + 1 }
+end
+
+-- Whether the raid can be started. Not while one is going on, nor from an
+-- earlier goal that the player is reading again.
+local function raid_choice(position, key, observed)
+  if key ~= "raid" or position ~= reached_position() or raid.is_running() then
+    return nil
+  end
+  return chapter9.is_ready(observed) and "ready" or "unready"
 end
 
 local function render(player, observed)
@@ -662,11 +687,12 @@ local function render(player, observed)
     title = { prefix .. "title", math.min(step, last), last },
     goal = goal,
     reason = { prefix .. "reason-" .. key, reason_word(key) },
-    how = { prefix .. "how-" .. key, hint_words(chapter, key) },
+    how = { prefix .. "how-" .. (key == "raid" and storage.raid_failed and "retry" or key), hint_words(chapter, key) },
     has_previous = position > 1,
     has_next = position < reached_position(),
     next_chapter = chapter == storage.chapter and key == "done" and next_caption(chapter) or nil,
     has_sample = SAMPLES[key] ~= nil,
+    raid = raid_choice(position, key, observed),
     travel = travel_choice(player, chapter),
     has_reset = repair.is_away(player),
     has_next_exercise = solved and repair.is_away(player),
@@ -752,6 +778,7 @@ end
 local function update()
   -- Already done in a new game; this is for saves from before it was.
   limit_research(game.forces.player)
+  raid.check()
   local observed = observe()
   local before = reached_position()
   local chapter = storage.chapter
@@ -769,6 +796,13 @@ local function update()
   end
   if CHAPTERS[chapter] == finish then
     offer_all_research(game.forces.player)
+  end
+  if CHAPTERS[chapter] == chapter9 then
+    -- Shown on the map as the reason for attacks. Without spawners it draws none.
+    -- The game allows this write; luacheck's definitions say otherwise.
+    game.map_settings.pollution.enabled = true -- luacheck: ignore 122
+    local step = reached_step(chapter)
+    raid.mark_zone(game.surfaces[1], step > 1 and step < chapter9.DONE)
   end
   if chapter == 8 and not storage.limit_advised and observed.unlimited_belts > chapter8.SURPLUS then
     storage.limit_advised = true
@@ -870,6 +904,10 @@ script.on_event(defines.events.on_research_finished, function(event)
   end
 end)
 
+script.on_event(defines.events.on_entity_died, function(event)
+  raid.record_loss(event.entity)
+end)
+
 script.on_event(defines.events.on_player_toggled_alt_mode, update)
 
 -- Crafting and taking out items should show at once, not on the next poll.
@@ -892,6 +930,14 @@ script.on_event(defines.events.on_gui_click, function(event)
   elseif goal_panel.wants_sample(event.element) then
     local _, _, _, key = shown_goal(player)
     sample.toggle(player, SAMPLES[key])
+    return
+  end
+  if goal_panel.starts_raid(event.element) then
+    -- Checked again: the turrets may have changed since the button was drawn.
+    if not raid.is_running() and chapter9.is_ready(observe()) then
+      raid.start(game.surfaces[1])
+    end
+    update()
     return
   end
   if goal_panel.wants_travel(event.element) then
