@@ -16,6 +16,8 @@ This tutorial runs on the base game only. If you own Space Age, turn it off firs
 
 To go back, open **Mods** again, enable what you turned off, and disable Road to Automation. Your other saves are not changed.
 
+Disable it before you play freeplay or another scenario. It adds nothing there, and Steam achievements cannot be unlocked while a mod is active.
+
 ## What you will learn
 
 1. **By hand**: mining, smelting, and moving items quickly
