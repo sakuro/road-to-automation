@@ -88,7 +88,7 @@ Factorio 2.1, base game only. The expansions are declared incompatible in `info.
 
 - `scenarios/<name>/control.lua` contains a single `require` of the real code under `lib/`, e.g. `require("__road-to-automation__/lib/first-factory")`. A save keeps its own copy of the scenario's files, so code placed there cannot be fixed by a mod update.
 - `scenarios/<name>/locale/` holds only the scenario's name and description, for the same reason. All other text goes in the mod's `locale/`.
-- The mod's own `control.lua` also runs in ordinary freeplay. Keep tutorial logic out of it, or leave the file out.
+- The mod's own `control.lua` also runs in ordinary freeplay. It only asks players there to disable the mod. Keep tutorial logic out of it.
 - Scenarios cannot define prototypes. Custom inputs and the like go in `prototypes/`.
 - `scenarios/<name>/blueprint.zip` is the map. It is made by hand in the map editor; do not generate or edit it.
 

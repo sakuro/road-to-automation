@@ -2,22 +2,12 @@
 -- stop it too, but looks like a defect to a new player.
 local goal_panel = require("lib.goal-panel")
 local mod_check = require("lib.mod-check")
+local notice = require("lib.notice")
 local sample = require("lib.sample")
 
 local refusal = {}
 
-local NAME = "road-to-automation-refusal"
-local WIDTH = 480
-
-local function close(player)
-  local frame = player.gui.screen[NAME]
-  if frame then
-    frame.destroy()
-  end
-end
-
 local function show(player)
-  close(player)
   goal_panel.hide(player)
   sample.close(player)
   -- After the mods are gone, a game that began with them still has no tutorial.
@@ -32,17 +22,7 @@ local function show(player)
       { "road-to-automation.refusal-" .. (storage.refused and "new" or "load") },
     }
   end
-  local frame = player.gui.screen.add({
-    type = "frame",
-    name = NAME,
-    direction = "vertical",
-    caption = { "road-to-automation.refusal-title" },
-  })
-  local body = frame.add({ type = "frame", style = "inside_shallow_frame_with_padding" })
-  body.style.width = WIDTH
-  local label = body.add({ type = "label", caption = text })
-  label.style.single_line = false
-  frame.auto_center = true
+  notice.show(player, { "road-to-automation.refusal-title" }, text)
 end
 
 -- The game allows this write; luacheck's definitions say otherwise.
@@ -88,8 +68,8 @@ end
 --- Lets a game go on that was saved while the window was open.
 function refusal.withdraw()
   for _, player in pairs(game.players) do
-    if player.gui.screen[NAME] then
-      close(player)
+    if notice.is_open(player) then
+      notice.close(player)
       pause(false)
     end
   end
