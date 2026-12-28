@@ -65,13 +65,12 @@ local function observe()
   local observed = {
     near_iron = near_iron(),
     hand_mined = storage.hand_mined,
-    plates = force.get_item_production_statistics(surface).get_input_count("iron-plate"),
+    plates = count_held("iron-plate"),
     stone = count_held("stone"),
     drills = count_held("burner-mining-drill"),
     furnaces = count_held("stone-furnace"),
     drill_on_iron = false,
     drill_feeds_furnace = false,
-    both_fueled = false,
     working_pairs = 0,
     belts = count_held("transport-belt") + surface.count_entities_filtered({ name = "transport-belt", force = force }),
     inserters = count_held("burner-inserter")
@@ -91,12 +90,9 @@ local function observe()
       observed.drill_on_iron = true
       if target then
         observed.drill_feeds_furnace = true
-        if has_fuel(drill) and has_fuel(target) then
-          observed.both_fueled = true
-          if not counted[target.unit_number] then
-            counted[target.unit_number] = true
-            observed.working_pairs = observed.working_pairs + 1
-          end
+        if has_fuel(drill) and has_fuel(target) and not counted[target.unit_number] then
+          counted[target.unit_number] = true
+          observed.working_pairs = observed.working_pairs + 1
         end
       end
     end
@@ -112,26 +108,28 @@ local function reached_position()
 end
 
 -- The numbers a goal counts, for the goals that count something.
-local function counts(chapter, key, observed)
+local function counts(key, observed)
   local function of(value, goal)
     return math.min(value, goal), goal
   end
-  if chapter == 1 and key == "mine" then
-    return { of(storage.hand_mined, chapter1.ORE_GOAL) }
-  elseif chapter == 1 then
+  if key == "mine" then
+    return { of(observed.hand_mined, chapter1.ORE_GOAL) }
+  elseif key == "plates" then
     return { of(observed.plates, chapter1.PLATE_GOAL) }
   elseif key == "stone" then
-    return { of(observed.stone, chapter2.STONE_GOAL) }
+    return { of(observed.stone, chapter1.STONE_GOAL) }
   elseif key == "craft" then
     local drills, drill_goal = of(observed.drills, 1)
     return { drills, drill_goal, of(observed.furnaces, 1) }
+  elseif key == "second" then
+    return { of(observed.working_pairs, chapter1.PAIR_GOAL) }
   elseif key == "parts" then
     local belts, belt_goal = of(observed.belts, chapter2.BELT_GOAL)
     return { belts, belt_goal, of(observed.inserters, chapter2.INSERTER_GOAL) }
   elseif key == "arrange" then
-    return { of(observed.fed_furnaces, chapter2.PAIR_GOAL) }
+    return { of(observed.fed_furnaces, chapter2.FURNACE_GOAL) }
   end
-  return { of(observed.working_pairs, chapter2.PAIR_GOAL) }
+  return {}
 end
 
 local function render(player, observed)
@@ -145,7 +143,7 @@ local function render(player, observed)
 
   goal_panel.show(player, {
     title = { prefix .. "title", math.min(step, goals.DONE - 1), goals.DONE - 1 },
-    goal = { prefix .. "goal-" .. key, table.unpack(counts(chapter, key, observed)) },
+    goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) },
     reason = { prefix .. "reason-" .. key },
     how = { prefix .. "how-" .. key, { "item-group-name." .. group } },
     has_previous = shown > 1,
@@ -248,11 +246,7 @@ script.on_event(defines.events.on_research_finished, function(event)
 end)
 
 -- Crafting and taking out items should show at once, not on the next poll.
-script.on_event(defines.events.on_player_main_inventory_changed, function()
-  if storage.chapter == 2 then
-    update()
-  end
-end)
+script.on_event(defines.events.on_player_main_inventory_changed, update)
 
 script.on_event(defines.events.on_gui_click, function(event)
   if goal_panel.starts_next_chapter(event.element) then
