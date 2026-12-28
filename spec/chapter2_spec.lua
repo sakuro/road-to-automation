@@ -9,7 +9,7 @@ local function number_of(name)
 end
 
 local function state(overrides)
-  local result = { belts = 0, inserters = 0, fed_furnaces = 0 }
+  local result = { belts = 0, inserters = 0, fed_furnaces = 0, coal_stock = 0, coal_furnaces = 0 }
   for key, value in pairs(overrides or {}) do
     result[key] = value
   end
@@ -31,11 +31,24 @@ describe("chapter2.advance", function()
     assert.are.equal(number_of("arrange"), chapter2.advance(1, observed))
   end)
 
-  it("completes once inserters feed both furnaces", function()
-    assert.are.equal(chapter2.DONE, chapter2.advance(1, state({ fed_furnaces = chapter2.FURNACE_GOAL })))
+  it("asks for a chest of coal once inserters feed both furnaces", function()
+    assert.are.equal(number_of("stock"), chapter2.advance(1, state({ fed_furnaces = chapter2.FURNACE_GOAL })))
   end)
 
-  it("does not go back when a furnace waits for ore", function()
-    assert.are.equal(chapter2.DONE, chapter2.advance(chapter2.DONE, state()))
+  it("does not skip the belts for a chest of coal", function()
+    assert.are.equal(number_of("parts"), chapter2.advance(1, state({ coal_stock = chapter2.COAL_GOAL })))
+  end)
+
+  it("asks to merge the coal once it is in the chest, even while a furnace waits for ore", function()
+    local observed = state({ coal_stock = chapter2.COAL_GOAL })
+    assert.are.equal(number_of("merge"), chapter2.advance(number_of("stock"), observed))
+  end)
+
+  it("does not go back when the coal is taken out", function()
+    assert.are.equal(number_of("merge"), chapter2.advance(number_of("merge"), state()))
+  end)
+
+  it("completes once coal reaches both furnaces, with or without a chest", function()
+    assert.are.equal(chapter2.DONE, chapter2.advance(1, state({ coal_furnaces = chapter2.FURNACE_GOAL })))
   end)
 end)
