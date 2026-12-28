@@ -189,6 +189,7 @@ local function render(player, observed)
     next_chapter = chapter == 1 and key == "done" and storage.chapter == 1,
     has_sample = SAMPLES[key] ~= nil,
   })
+  sample.keep_only(player, SAMPLES[key])
 end
 
 local function update()

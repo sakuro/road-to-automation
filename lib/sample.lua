@@ -129,6 +129,17 @@ function sample.close(player)
   end
 end
 
+--- Closes the window of one player unless it shows the given setup, so that an
+--- example does not outlive the goal it belongs to.
+---@param player LuaPlayer
+---@param kind SampleKind?
+function sample.keep_only(player, kind)
+  local open = player.gui.screen[WINDOW]
+  if open and open.tags.kind ~= kind then
+    open.destroy()
+  end
+end
+
 --- Opens the window of one player on a setup, or closes it if it shows that one.
 ---@param player LuaPlayer
 ---@param kind SampleKind
