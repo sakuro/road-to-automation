@@ -368,6 +368,20 @@ local SAMPLES = { arrange = "inserter", merge = "merge" }
 -- the tab by themselves.
 local TABS = { "production", "logistics" }
 
+-- The goals whose hint names the button that starts a research. The game's own
+-- text can only be reached from here, not from our locale files.
+local STARTS_RESEARCH = { research = true, supply = true }
+
+-- The game's own word that a hint refers to, if any.
+local function hint_word(chapter, key)
+  if STARTS_RESEARCH[key] then
+    return { "gui-technology-preview.start-research" }
+  elseif TABS[chapter] then
+    return { "item-group-name." .. TABS[chapter] }
+  end
+  return nil
+end
+
 local function shown_goal(player)
   local position = storage.viewed[player.index] or reached_position()
   local chapter, step = progress.locate(position)
@@ -383,7 +397,7 @@ local function render(player, observed)
     title = { prefix .. "title", math.min(step, last), last },
     goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) },
     reason = { prefix .. "reason-" .. key },
-    how = { prefix .. "how-" .. key, TABS[chapter] and { "item-group-name." .. TABS[chapter] } },
+    how = { prefix .. "how-" .. key, hint_word(chapter, key) },
     has_previous = position > 1,
     has_next = position < reached_position(),
     next_chapter = chapter == storage.chapter and key == "done" and CHAPTERS[chapter + 1] and chapter + 1 or nil,
