@@ -5,6 +5,7 @@ local chapter1 = require("lib.chapter1")
 local chapter2 = require("lib.chapter2")
 local chapter3 = require("lib.chapter3")
 local chapter4 = require("lib.chapter4")
+local chapter5 = require("lib.chapter5")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
 local sample = require("lib.sample")
@@ -156,6 +157,47 @@ local function research_percent(force)
   return math.min(99, math.ceil(progress_made * 100))
 end
 
+-- Looks at what the assembling machines have made with their current recipe.
+local function observe_assemblers(surface, force)
+  local gears, packs, assembled = 0, 0, 0
+  for _, machine in ipairs(surface.find_entities_filtered({ name = "assembling-machine-1", force = force })) do
+    local recipe = machine.get_recipe()
+    if recipe and machine.products_finished > 0 then
+      if recipe.name == "iron-gear-wheel" then
+        gears = gears + 1
+      elseif recipe.name == "automation-science-pack" then
+        packs = packs + 1
+        assembled = assembled + machine.products_finished
+      end
+    end
+  end
+  return gears, packs, assembled
+end
+
+local function count_lab_inserters(surface, force)
+  local count = 0
+  for _, inserter in ipairs(surface.find_entities_filtered({ type = "inserter", force = force })) do
+    local runs
+    if inserter.burner then
+      runs = has_fuel(inserter)
+    else
+      runs = inserter.is_connected_to_electric_network() and inserter.energy > 0
+    end
+    if runs and find_at(surface, inserter.drop_position, { name = "lab" }) then
+      count = count + 1
+    end
+  end
+  return count
+end
+
+local function research_started(force, name)
+  local technology = force.technologies[name]
+  local current = force.current_research
+  return technology.researched
+    or technology.saved_progress > 0
+    or (current ~= nil and current.name == name and force.research_progress > 0)
+end
+
 local function count_steamed_engines(surface, force)
   local count = 0
   for _, engine in ipairs(surface.find_entities_filtered({ name = "steam-engine", force = force })) do
@@ -172,6 +214,7 @@ local function observe()
   local inserters = observe_inserters(surface, force)
   local powered_furnaces, powered_chest_inserters = observe_powered_inserters(surface, force)
   local powered_labs, packs_in_labs = observe_labs(surface, force)
+  local gear_assemblers, pack_assemblers, assembled_packs = observe_assemblers(surface, force)
   local function owned(name)
     return count_held(name) + surface.count_entities_filtered({ name = name, force = force })
   end
@@ -207,6 +250,12 @@ local function observe()
     packs = count_held("automation-science-pack") + packs_in_labs,
     research_percent = research_percent(force),
     automation = force.technologies[chapter4.RESEARCH].researched,
+    assemblers = owned("assembling-machine-1"),
+    gear_assemblers = gear_assemblers,
+    pack_assemblers = pack_assemblers,
+    lab_inserters = count_lab_inserters(surface, force),
+    drill_research_started = research_started(force, chapter5.RESEARCH),
+    assembled_packs = assembled_packs,
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
@@ -300,6 +349,14 @@ local function counts(key, observed)
     return { of(observed.packs, chapter4.PACK_GOAL) }
   elseif key == "wait" then
     return { of(observed.research_percent, 100) }
+  elseif key == "assemblers" then
+    return { of(observed.assemblers, chapter5.ASSEMBLER_GOAL) }
+  elseif key == "gears" then
+    return { of(observed.gear_assemblers, 1) }
+  elseif key == "assemble" then
+    return { of(observed.pack_assemblers, 1) }
+  elseif key == "automate" then
+    return { of(observed.assembled_packs, chapter5.PACK_GOAL) }
   end
   return {}
 end
@@ -310,6 +367,20 @@ local SAMPLES = { arrange = "inserter", merge = "merge" }
 -- The crafting tab that a chapter's hints name. From chapter 3 on, players find
 -- the tab by themselves.
 local TABS = { "production", "logistics" }
+
+-- The goals whose hint names the button that starts a research. The game's own
+-- text can only be reached from here, not from our locale files.
+local STARTS_RESEARCH = { research = true, supply = true }
+
+-- The game's own word that a hint refers to, if any.
+local function hint_word(chapter, key)
+  if STARTS_RESEARCH[key] then
+    return { "gui-technology-preview.start-research" }
+  elseif TABS[chapter] then
+    return { "item-group-name." .. TABS[chapter] }
+  end
+  return nil
+end
 
 local function shown_goal(player)
   local position = storage.viewed[player.index] or reached_position()
@@ -326,7 +397,7 @@ local function render(player, observed)
     title = { prefix .. "title", math.min(step, last), last },
     goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) },
     reason = { prefix .. "reason-" .. key },
-    how = { prefix .. "how-" .. key, TABS[chapter] and { "item-group-name." .. TABS[chapter] } },
+    how = { prefix .. "how-" .. key, hint_word(chapter, key) },
     has_previous = position > 1,
     has_next = position < reached_position(),
     next_chapter = chapter == storage.chapter and key == "done" and CHAPTERS[chapter + 1] and chapter + 1 or nil,
@@ -371,6 +442,16 @@ local function limit_research(force)
   end
 end
 
+local function offer_research(force, name)
+  for index, hidden in ipairs(storage.hidden_research) do
+    if hidden == name then
+      force.technologies[name].enabled = true
+      table.remove(storage.hidden_research, index)
+      return
+    end
+  end
+end
+
 local function show_research_info()
   for _, player in pairs(game.players) do
     local view = player.game_view_settings
@@ -378,6 +459,17 @@ local function show_research_info()
       view.show_research_info = true
       player.game_view_settings = view
     end
+  end
+end
+
+-- Lets players look up what they have not researched yet. Only once for each
+-- player, so that their own choice in Factoriopedia stays.
+local function show_unresearched(player)
+  -- Missing from saves made before this was added.
+  storage.unresearched_shown = storage.unresearched_shown or {}
+  if not storage.unresearched_shown[player.index] then
+    storage.unresearched_shown[player.index] = true
+    player.hide_locked_prototypes_in_factoriopedia = false
   end
 end
 
@@ -391,6 +483,9 @@ local function update()
   if chapter == 4 and chapter4.needs_research_screen(reached_step(4)) then
     show_research_info()
   end
+  if chapter == 5 and chapter5.offers_research(reached_step(5)) then
+    offer_research(game.forces.player, chapter5.RESEARCH)
+  end
   if reached_position() ~= before then
     -- A new goal takes over from whatever the player was reading.
     storage.viewed = {}
@@ -403,6 +498,7 @@ local function update()
   -- Missing from saves made before the sounds were added.
   storage.seen = storage.seen or {}
   for _, player in pairs(game.players) do
+    show_unresearched(player)
     render(player, observed)
   end
 end

@@ -4,11 +4,12 @@ local chapter1 = require("lib.chapter1")
 local chapter2 = require("lib.chapter2")
 local chapter3 = require("lib.chapter3")
 local chapter4 = require("lib.chapter4")
+local chapter5 = require("lib.chapter5")
 
 local progress = {}
 
 --- The chapters in order.
-progress.CHAPTERS = { chapter1, chapter2, chapter3, chapter4 }
+progress.CHAPTERS = { chapter1, chapter2, chapter3, chapter4, chapter5 }
 
 --- Returns the place of a chapter's step in the line of all goals.
 ---@param chapter integer
