@@ -34,34 +34,82 @@ local function count_held(name)
   return count
 end
 
--- Counts the furnaces that are smelting and that a fuelled inserter feeds from
--- a belt, wherever the player put them.
-local function count_fed_furnaces(surface, force)
-  local function at(position, filter)
-    filter.position = { math.floor(position.x) + 0.5, math.floor(position.y) + 0.5 }
-    return surface.find_entities_filtered(filter)[1]
-  end
-  local counted, count = {}, 0
-  for _, inserter in ipairs(surface.find_entities_filtered({ name = "burner-inserter", force = force })) do
-    local furnace = at(inserter.drop_position, { name = "stone-furnace" })
-    if
-      furnace
-      and not counted[furnace.unit_number]
-      and at(inserter.pickup_position, { type = "transport-belt" })
-      and has_fuel(inserter)
-      and has_fuel(furnace)
-      and furnace.is_crafting()
-    then
-      counted[furnace.unit_number] = true
-      count = count + 1
+local function find_at(surface, position, filter)
+  filter.position = { math.floor(position.x) + 0.5, math.floor(position.y) + 0.5 }
+  return surface.find_entities_filtered(filter)[1]
+end
+
+local function carries(belt, item)
+  for line = 1, belt.get_max_transport_line_index() do
+    if belt.get_transport_line(line).get_item_count(item) > 0 then
+      return true
     end
   end
+  return false
+end
+
+local function count_keys(set)
+  local count = 0
+  for _ in pairs(set) do
+    count = count + 1
+  end
   return count
+end
+
+-- Tells whether coal is on a belt or about to enter it. A drill sends coal at a
+-- multiple of the polling interval, so a look at one tile could miss every
+-- piece. A belt moves less than two tiles between polls, so two tiles suffice.
+local function coal_arrives(belt)
+  if carries(belt, "coal") then
+    return true
+  end
+  for _, source in ipairs(belt.belt_neighbours.inputs) do
+    if carries(source, "coal") then
+      return true
+    end
+  end
+  return false
+end
+
+-- Looks at what the burner inserters do, wherever the player put them.
+local function observe_inserters(surface, force)
+  local smelting, with_coal, emptied = {}, {}, {}
+  local collected = 0
+  for _, inserter in ipairs(surface.find_entities_filtered({ name = "burner-inserter", force = force })) do
+    local furnace = find_at(surface, inserter.drop_position, { name = "stone-furnace" })
+    local belt = furnace and find_at(surface, inserter.pickup_position, { type = "transport-belt" })
+    if belt then
+      local id = furnace.unit_number
+      if has_fuel(inserter) and has_fuel(furnace) and furnace.is_crafting() then
+        smelting[id] = true
+      end
+      -- Coal comes by only now and then, so remember having seen it.
+      if coal_arrives(belt) then
+        storage.coal_seen[id] = true
+      end
+      with_coal[id] = storage.coal_seen[id]
+    end
+    local source = find_at(surface, inserter.pickup_position, { name = "stone-furnace" })
+    if source then
+      emptied[source.unit_number] = true
+    end
+    local chest = find_at(surface, inserter.drop_position, { type = "container" })
+    if chest then
+      collected = math.max(collected, chest.get_item_count("iron-plate"))
+    end
+  end
+  return {
+    fed_furnaces = count_keys(smelting),
+    coal_furnaces = count_keys(with_coal),
+    emptied_furnaces = count_keys(emptied),
+    collected_plates = collected,
+  }
 end
 
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
+  local inserters = observe_inserters(surface, force)
   local observed = {
     near_iron = near_iron(),
     hand_mined = storage.hand_mined,
@@ -75,18 +123,25 @@ local function observe()
     belts = count_held("transport-belt") + surface.count_entities_filtered({ name = "transport-belt", force = force }),
     inserters = count_held("burner-inserter")
       + surface.count_entities_filtered({ name = "burner-inserter", force = force }),
-    fed_furnaces = count_fed_furnaces(surface, force),
+    fed_furnaces = inserters.fed_furnaces,
+    coal_furnaces = inserters.coal_furnaces,
+    emptied_furnaces = inserters.emptied_furnaces,
+    collected_plates = inserters.collected_plates,
+    coal_stock = 0,
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
     -- Not drill.drop_target: it stays nil until the drill has run. The drop
     -- position can lie just outside the furnace's collision box, so look at the
     -- middle of its tile instead.
-    local drop = drill.drop_position
-    local tile = { math.floor(drop.x) + 0.5, math.floor(drop.y) + 0.5 }
-    local target = surface.find_entities_filtered({ position = tile, name = "stone-furnace" })[1]
     local ore = drill.mining_target
-    if ore and ore.name == "iron-ore" then
+    if ore and ore.name == "coal" then
+      local chest = find_at(surface, drill.drop_position, { type = "container" })
+      if chest then
+        observed.coal_stock = math.max(observed.coal_stock, chest.get_item_count("coal"))
+      end
+    elseif ore and ore.name == "iron-ore" then
+      local target = find_at(surface, drill.drop_position, { name = "stone-furnace" })
       observed.drill_on_iron = true
       if target then
         observed.drill_feeds_furnace = true
@@ -128,29 +183,45 @@ local function counts(key, observed)
     return { belts, belt_goal, of(observed.inserters, chapter2.INSERTER_GOAL) }
   elseif key == "arrange" then
     return { of(observed.fed_furnaces, chapter2.FURNACE_GOAL) }
+  elseif key == "stock" then
+    return { of(observed.coal_stock, chapter2.COAL_GOAL) }
+  elseif key == "merge" then
+    return { of(observed.coal_furnaces, chapter2.FURNACE_GOAL) }
+  elseif key == "collect" then
+    local furnaces, furnace_goal = of(observed.emptied_furnaces, chapter2.FURNACE_GOAL)
+    return { furnaces, furnace_goal, of(observed.collected_plates, chapter2.PLATE_GOAL) }
   end
   return {}
 end
 
+-- The goals whose hint comes with a working example.
+local SAMPLES = { arrange = "inserter", merge = "merge" }
+
+-- The crafting tab that a chapter's hints name.
+local TABS = { "production", "logistics" }
+
+local function shown_goal(player)
+  local position = storage.viewed[player.index] or reached_position()
+  local chapter, step = progress.locate(position)
+  return position, chapter, step, CHAPTERS[chapter].STEPS[step] or "done"
+end
+
 local function render(player, observed)
-  local reached = reached_position()
-  local shown = storage.viewed[player.index] or reached
-  local chapter, step = progress.locate(shown)
-  local goals = CHAPTERS[chapter]
-  local key = goals.STEPS[step] or "done"
+  local position, chapter, step, key = shown_goal(player)
+  local last = CHAPTERS[chapter].DONE - 1
   local prefix = "road-to-automation.chapter" .. chapter .. "-"
-  local group = key == "parts" and "logistics" or "production"
 
   goal_panel.show(player, {
-    title = { prefix .. "title", math.min(step, goals.DONE - 1), goals.DONE - 1 },
+    title = { prefix .. "title", math.min(step, last), last },
     goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) },
     reason = { prefix .. "reason-" .. key },
-    how = { prefix .. "how-" .. key, { "item-group-name." .. group } },
-    has_previous = shown > 1,
-    has_next = shown < reached,
+    how = { prefix .. "how-" .. key, { "item-group-name." .. TABS[chapter] } },
+    has_previous = position > 1,
+    has_next = position < reached_position(),
     next_chapter = chapter == 1 and key == "done" and storage.chapter == 1,
-    has_sample = chapter == 2 and key == "arrange",
+    has_sample = SAMPLES[key] ~= nil,
   })
+  sample.keep_only(player, SAMPLES[key])
 end
 
 local function update()
@@ -201,6 +272,7 @@ script.on_init(function()
   storage.chapter1_step = 1
   storage.chapter2_step = 1
   storage.viewed = {}
+  storage.coal_seen = {}
 end)
 
 script.on_event(defines.events.on_player_created, function(event)
@@ -255,8 +327,13 @@ script.on_event(defines.events.on_gui_click, function(event)
     update()
     return
   end
-  if goal_panel.wants_sample(event.element) or sample.closes(event.element) then
-    sample.toggle(assert(game.get_player(event.player_index)))
+  local player = assert(game.get_player(event.player_index))
+  if sample.closes(event.element) then
+    sample.close(player)
+    return
+  elseif goal_panel.wants_sample(event.element) then
+    local _, _, _, key = shown_goal(player)
+    sample.toggle(player, SAMPLES[key])
     return
   end
   local delta = goal_panel.delta(event.element)

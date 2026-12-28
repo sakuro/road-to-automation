@@ -44,7 +44,6 @@ local function create(player)
 
   local body =
     frame.add({ type = "frame", name = "body", style = "inside_shallow_frame_with_padding", direction = "vertical" })
-  body.style.width = 360
   for _, name in ipairs({ "goal", "reason", "how" }) do
     local label = body.add({ type = "label", name = name })
     label.style.single_line = false
@@ -68,6 +67,8 @@ end
 ---@param content GoalContent
 function goal_panel.show(player, content)
   local frame = player.gui.screen[NAME] or create(player)
+  -- Set here rather than on creation, so that a window kept in a save follows.
+  frame.body.style.width = 480
   frame.titlebar.title.caption = content.title
   frame.titlebar[PREVIOUS].enabled = content.has_previous
   frame.titlebar[NEXT].enabled = content.has_next
