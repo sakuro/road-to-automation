@@ -582,6 +582,8 @@ local function hint_words(chapter, key)
     return { "road-to-automation.repair-reset" }
   elseif chapter == 7 and key == "done" then
     return { STATUS_WORDS.mixed }, { STATUS_WORDS.blocked }, { "gui-electric-network.satisfaction" }
+  elseif key == "pace" then
+    return { "gui-production.production" }
   elseif key == "shortage" then
     return { "gui-electric-network.title" }, { "gui-electric-network.satisfaction" }, {
       "gui-electric-network.production",
