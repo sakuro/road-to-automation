@@ -7,8 +7,10 @@ local chapter3 = require("lib.chapter3")
 local chapter4 = require("lib.chapter4")
 local chapter5 = require("lib.chapter5")
 local chapter6 = require("lib.chapter6")
+local chapter7 = require("lib.chapter7")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
+local repair = require("lib.repair")
 local sample = require("lib.sample")
 local starting_items = require("lib.starting-items")
 
@@ -249,6 +251,22 @@ local function count_steamed_engines(surface, force)
   return count
 end
 
+-- Looks at the exercises of chapter 7. The packs are counted between looks, so
+-- this runs once per update.
+local function observe_repair()
+  local arrived, alt_mode = false, false
+  for _, player in pairs(game.players) do
+    if repair.is_away(player) then
+      arrived = true
+      alt_mode = alt_mode or player.game_view_settings.show_entity_info
+    end
+  end
+  local packs, mixed = repair.observe()
+  storage.repair_clean = chapter7.count_clean(storage.repair_clean or 0, storage.repair_packs or 0, packs, mixed)
+  storage.repair_packs = packs
+  return arrived, alt_mode, storage.repair_clean
+end
+
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
@@ -256,6 +274,7 @@ local function observe()
   local powered_furnaces, powered_chest_inserters = observe_powered_inserters(surface, force)
   local powered_labs, packs_in_labs = observe_labs(surface, force)
   local gear_assemblers, pack_assemblers, assembled_packs = observe_assemblers(surface, force)
+  local arrived, alt_mode, clean_packs = observe_repair()
   local function owned(name)
     return count_held(name) + surface.count_entities_filtered({ name = name, force = force })
   end
@@ -301,6 +320,9 @@ local function observe()
     electric_drills = owned("electric-mining-drill"),
     fed_boilers = count_fed_boilers(surface, force),
     electric_iron_drills = count_electric_iron_drills(surface, force),
+    arrived = arrived,
+    alt_mode = alt_mode,
+    clean_packs = clean_packs,
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
@@ -408,6 +430,8 @@ local function counts(key, observed)
     return { of(observed.fed_boilers, 1) }
   elseif key == "electrify" then
     return { of(observed.electric_iron_drills, chapter6.IRON_DRILL_GOAL) }
+  elseif key == "mixed" then
+    return { of(observed.clean_packs, chapter7.PACK_GOAL) }
   end
   return {}
 end
@@ -423,11 +447,15 @@ local TABS = { "production", "logistics" }
 -- text can only be reached from here, not from our locale files.
 local STARTS_RESEARCH = { research = true, supply = true, ["next-research"] = true }
 
--- The game's own words that a hint refers to.
+-- The words of the game or of our buttons that a hint refers to.
 local function hint_words(chapter, key)
   if STARTS_RESEARCH[key] then
     -- The button changes to the second one while another research is running.
     return { "gui-technology-preview.start-research" }, { "gui-technology-preview.enqueue-research" }
+  elseif key == "visit" then
+    return { "road-to-automation.repair-go" }, { "road-to-automation.repair-home" }
+  elseif key == "mixed" then
+    return { "road-to-automation.repair-reset" }
   elseif TABS[chapter] then
     return { "item-group-name." .. TABS[chapter] }
   end
@@ -437,6 +465,15 @@ local function shown_goal(player)
   local position = storage.viewed[player.index] or reached_position()
   local chapter, step = progress.locate(position)
   return position, chapter, step, CHAPTERS[chapter].STEPS[step] or "done"
+end
+
+-- Which way the travel button leads. The way back is offered on every goal, so
+-- that reading earlier goals does not strand the player.
+local function travel_choice(player, chapter)
+  if repair.is_away(player) then
+    return "home"
+  end
+  return chapter == 7 and storage.chapter == 7 and "go" or nil
 end
 
 local function render(player, observed)
@@ -453,6 +490,8 @@ local function render(player, observed)
     has_next = position < reached_position(),
     next_chapter = chapter == storage.chapter and key == "done" and CHAPTERS[chapter + 1] and chapter + 1 or nil,
     has_sample = SAMPLES[key] ~= nil,
+    travel = travel_choice(player, chapter),
+    has_reset = repair.is_away(player),
   })
   sample.keep_only(player, SAMPLES[key])
 
@@ -638,11 +677,16 @@ script.on_event(defines.events.on_research_finished, function(event)
   end
 end)
 
+script.on_event(defines.events.on_player_toggled_alt_mode, update)
+
 -- Crafting and taking out items should show at once, not on the next poll.
 script.on_event(defines.events.on_player_main_inventory_changed, update)
 
 script.on_event(defines.events.on_gui_click, function(event)
   if goal_panel.starts_next_chapter(event.element) then
+    for _, each in pairs(game.players) do
+      repair.leave(each)
+    end
     storage.chapter = math.min(storage.chapter + 1, #CHAPTERS)
     storage.viewed = {}
     update()
@@ -655,6 +699,20 @@ script.on_event(defines.events.on_gui_click, function(event)
   elseif goal_panel.wants_sample(event.element) then
     local _, _, _, key = shown_goal(player)
     sample.toggle(player, SAMPLES[key])
+    return
+  end
+  if goal_panel.wants_travel(event.element) then
+    if repair.is_away(player) then
+      repair.leave(player)
+    else
+      repair.go(player)
+    end
+    update()
+    return
+  elseif goal_panel.wants_reset(event.element) then
+    repair.reset()
+    storage.repair_clean, storage.repair_packs = 0, 0
+    update()
     return
   end
   local delta = goal_panel.delta(event.element)
