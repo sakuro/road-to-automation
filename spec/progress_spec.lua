@@ -56,3 +56,15 @@ describe("progress.browse", function()
     assert.are.equal("utility/new_objective", progress.cue(5, 2))
   end)
 end)
+
+describe("the steps of all chapters", function()
+  it("have different names, as the interface looks them up by name alone", function()
+    local chapter_of = {}
+    for number, chapter in ipairs(progress.CHAPTERS) do
+      for _, name in ipairs(chapter.STEPS) do
+        assert.is_nil(chapter_of[name], name .. " is in chapters " .. tostring(chapter_of[name]) .. " and " .. number)
+        chapter_of[name] = number
+      end
+    end
+  end)
+end)

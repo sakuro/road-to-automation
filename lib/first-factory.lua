@@ -7,8 +7,10 @@ local chapter3 = require("lib.chapter3")
 local chapter4 = require("lib.chapter4")
 local chapter5 = require("lib.chapter5")
 local chapter6 = require("lib.chapter6")
+local chapter7 = require("lib.chapter7")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
+local repair = require("lib.repair")
 local sample = require("lib.sample")
 local starting_items = require("lib.starting-items")
 
@@ -249,6 +251,61 @@ local function count_steamed_engines(surface, force)
   return count
 end
 
+-- Looks at the exercises of chapter 7. The packs are counted between looks, so
+-- this runs once per update.
+local function observe_repair()
+  local arrived, alt_mode = false, false
+  for _, player in pairs(game.players) do
+    if repair.is_away(player) then
+      arrived = true
+      alt_mode = alt_mode or player.game_view_settings.show_entity_info
+    end
+  end
+  local name = repair.current()
+  repair.make_room()
+  local seen = repair.observe()
+  local made = math.max(0, seen.packs - (storage.repair_packs or 0))
+  storage.repair_clean =
+    chapter7.count_clean(storage.repair_clean or 0, storage.repair_packs or 0, seen.packs, seen.mixed)
+  storage.repair_packs = seen.packs
+  storage.repair_total = (storage.repair_total or 0) + made
+  storage.repair_history = storage.repair_history or {}
+  local rate = chapter7.record_rate(storage.repair_history, game.tick, storage.repair_total)
+
+  local powered = name == "shortage" and seen.powered_drills or 0
+  if powered < chapter7.POWERED_DRILL_GOAL then
+    storage.repair_powered_since = nil
+  else
+    storage.repair_powered_since = storage.repair_powered_since or game.tick
+  end
+  -- Each goal looks at its own exercise only.
+  local observed = {
+    arrived = arrived,
+    exercise = name,
+    alt_mode = alt_mode,
+    clean_packs = name == "mixed" and storage.repair_clean or 0,
+    delivered_packs = name == "blocked" and seen.delivered or 0,
+    powered_drills = powered,
+    power_steady = storage.repair_powered_since ~= nil and game.tick - storage.repair_powered_since >= 180,
+    pack_rate = name == "slow" and rate or 0,
+  }
+  -- Kept, so that experiments with a repaired line do not take it back.
+  -- The last one completes the chapter, which has its own sound.
+  if chapter7.exercise_after(name) and not storage.repair_solved and chapter7.is_solved(name, observed) then
+    storage.repair_solved = true
+    for _, player in pairs(game.players) do
+      player.play_sound({ path = "utility/new_objective" })
+    end
+  end
+  return observed
+end
+
+local function forget_repair()
+  storage.repair_clean, storage.repair_packs, storage.repair_total = 0, 0, 0
+  storage.repair_history, storage.repair_powered_since = {}, nil
+  storage.repair_solved = nil
+end
+
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
@@ -256,6 +313,7 @@ local function observe()
   local powered_furnaces, powered_chest_inserters = observe_powered_inserters(surface, force)
   local powered_labs, packs_in_labs = observe_labs(surface, force)
   local gear_assemblers, pack_assemblers, assembled_packs = observe_assemblers(surface, force)
+  local exercise = observe_repair()
   local function owned(name)
     return count_held(name) + surface.count_entities_filtered({ name = name, force = force })
   end
@@ -301,6 +359,14 @@ local function observe()
     electric_drills = owned("electric-mining-drill"),
     fed_boilers = count_fed_boilers(surface, force),
     electric_iron_drills = count_electric_iron_drills(surface, force),
+    arrived = exercise.arrived,
+    exercise = exercise.exercise,
+    alt_mode = exercise.alt_mode,
+    clean_packs = exercise.clean_packs,
+    delivered_packs = exercise.delivered_packs,
+    powered_drills = exercise.powered_drills,
+    power_steady = exercise.power_steady,
+    pack_rate = exercise.pack_rate,
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
@@ -408,6 +474,14 @@ local function counts(key, observed)
     return { of(observed.fed_boilers, 1) }
   elseif key == "electrify" then
     return { of(observed.electric_iron_drills, chapter6.IRON_DRILL_GOAL) }
+  elseif key == "mixed" then
+    return { of(observed.clean_packs, chapter7.PACK_GOAL) }
+  elseif key == "blocked" then
+    return { of(observed.delivered_packs, chapter7.DELIVERY_GOAL) }
+  elseif key == "shortage" then
+    return { of(observed.powered_drills, chapter7.POWERED_DRILL_GOAL) }
+  elseif key == "slow" then
+    return { of(observed.pack_rate, chapter7.RATE_GOAL) }
   end
   return {}
 end
@@ -423,14 +497,35 @@ local TABS = { "production", "logistics" }
 -- text can only be reached from here, not from our locale files.
 local STARTS_RESEARCH = { research = true, supply = true, ["next-research"] = true }
 
--- The game's own words that a hint refers to.
+-- The status shown on the machines, so that the reason names it alike.
+local STATUS_WORDS = {
+  mixed = "entity-status.item-ingredient-shortage",
+  blocked = "entity-status.full-output",
+  shortage = "entity-status.low-power",
+}
+
+-- The words of the game or of our buttons that a hint refers to.
 local function hint_words(chapter, key)
   if STARTS_RESEARCH[key] then
     -- The button changes to the second one while another research is running.
     return { "gui-technology-preview.start-research" }, { "gui-technology-preview.enqueue-research" }
+  elseif key == "visit" then
+    return { "road-to-automation.repair-go" }, { "road-to-automation.repair-home" }
+  elseif key == "mixed" then
+    return { "road-to-automation.repair-reset" }
+  elseif chapter == 7 and key == "done" then
+    return { STATUS_WORDS.mixed }, { STATUS_WORDS.blocked }, { "gui-electric-network.satisfaction" }
+  elseif key == "shortage" then
+    return { "gui-electric-network.title" }, { "gui-electric-network.satisfaction" }, {
+      "gui-electric-network.production",
+    }
   elseif TABS[chapter] then
     return { "item-group-name." .. TABS[chapter] }
   end
+end
+
+local function reason_word(key)
+  return STATUS_WORDS[key] and { STATUS_WORDS[key] } or nil
 end
 
 local function shown_goal(player)
@@ -439,20 +534,55 @@ local function shown_goal(player)
   return position, chapter, step, CHAPTERS[chapter].STEPS[step] or "done"
 end
 
+-- Which way the travel button leads. The way back is offered on every goal, so
+-- that reading earlier goals does not strand the player.
+local function travel_choice(player, chapter)
+  if repair.is_away(player) then
+    return "home"
+  end
+  return chapter == 7 and storage.chapter == 7 and "go" or nil
+end
+
+-- The numbers of a solved exercise, whatever happened to its line since.
+local function full_counts(key)
+  local goals = {
+    mixed = chapter7.PACK_GOAL,
+    blocked = chapter7.DELIVERY_GOAL,
+    shortage = chapter7.POWERED_DRILL_GOAL,
+  }
+  return { goals[key], goals[key] }
+end
+
+-- Whether the shown goal is that of a solved exercise with another to follow.
+local function shows_solved(position, key)
+  return storage.repair_solved == true
+    and position == reached_position()
+    and repair.current() == key
+    and chapter7.exercise_after(key) ~= nil
+end
+
 local function render(player, observed)
   local position, chapter, step, key = shown_goal(player)
   local last = CHAPTERS[chapter].DONE - 1
   local prefix = "road-to-automation.chapter" .. chapter .. "-"
+  local goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) }
+  local solved = shows_solved(position, key)
+  if solved then
+    goal = { "road-to-automation.solved", { prefix .. "goal-" .. key, table.unpack(full_counts(key)) } }
+  end
 
   goal_panel.show(player, {
     title = { prefix .. "title", math.min(step, last), last },
-    goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) },
-    reason = { prefix .. "reason-" .. key },
+    goal = goal,
+    reason = { prefix .. "reason-" .. key, reason_word(key) },
     how = { prefix .. "how-" .. key, hint_words(chapter, key) },
     has_previous = position > 1,
     has_next = position < reached_position(),
     next_chapter = chapter == storage.chapter and key == "done" and CHAPTERS[chapter + 1] and chapter + 1 or nil,
     has_sample = SAMPLES[key] ~= nil,
+    travel = travel_choice(player, chapter),
+    has_reset = repair.is_away(player),
+    has_next_exercise = solved and repair.is_away(player),
   })
   sample.keep_only(player, SAMPLES[key])
 
@@ -638,11 +768,16 @@ script.on_event(defines.events.on_research_finished, function(event)
   end
 end)
 
+script.on_event(defines.events.on_player_toggled_alt_mode, update)
+
 -- Crafting and taking out items should show at once, not on the next poll.
 script.on_event(defines.events.on_player_main_inventory_changed, update)
 
 script.on_event(defines.events.on_gui_click, function(event)
   if goal_panel.starts_next_chapter(event.element) then
+    for _, each in pairs(game.players) do
+      repair.leave(each)
+    end
     storage.chapter = math.min(storage.chapter + 1, #CHAPTERS)
     storage.viewed = {}
     update()
@@ -655,6 +790,29 @@ script.on_event(defines.events.on_gui_click, function(event)
   elseif goal_panel.wants_sample(event.element) then
     local _, _, _, key = shown_goal(player)
     sample.toggle(player, SAMPLES[key])
+    return
+  end
+  if goal_panel.wants_travel(event.element) then
+    if repair.is_away(player) then
+      repair.leave(player)
+    else
+      repair.go(player)
+    end
+    update()
+    return
+  elseif goal_panel.wants_reset(event.element) then
+    repair.reset()
+    forget_repair()
+    update()
+    return
+  elseif goal_panel.wants_next_exercise(event.element) then
+    local position, _, _, key = shown_goal(player)
+    -- Another player may have pressed it first.
+    if shows_solved(position, key) then
+      repair.start(assert(chapter7.exercise_after(key)))
+      forget_repair()
+    end
+    update()
     return
   end
   local delta = goal_panel.delta(event.element)
