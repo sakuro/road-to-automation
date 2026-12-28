@@ -387,11 +387,15 @@ script.on_event(defines.events.on_player_mined_entity, function(event)
   end
 end)
 
--- Steam power unlocks by itself while the player is still busy with iron, so
--- say that the game's notice about it calls for nothing.
+-- Technologies that unlock by themselves along the way. The game announces them
+-- without saying what to do, so a line of ours follows.
+local UNLOCK_NOTICES = { ["steam-power"] = "steam-power-later", electronics = "electronics-unlocked" }
+
 script.on_event(defines.events.on_research_finished, function(event)
-  if event.research.name == "steam-power" then
-    game.print({ "road-to-automation.steam-power-later" })
+  local notice = UNLOCK_NOTICES[event.research.name]
+  -- The examples run under a force of their own, which unlocks things too.
+  if notice and event.research.force.name == "player" then
+    game.print({ "road-to-automation." .. notice })
   end
 end)
 
