@@ -9,6 +9,7 @@ local chapter5 = require("lib.chapter5")
 local chapter6 = require("lib.chapter6")
 local chapter7 = require("lib.chapter7")
 local chapter8 = require("lib.chapter8")
+local finish = require("lib.finish")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
 local rate = require("lib.rate")
@@ -584,6 +585,10 @@ local function hint_words(chapter, key)
     return { STATUS_WORDS.mixed }, { STATUS_WORDS.blocked }, { "gui-electric-network.satisfaction" }
   elseif key == "pace" then
     return { "gui-production.production" }, { "gui-side-menu.production-statistics" }
+  elseif CHAPTERS[chapter] == finish then
+    return { "gui-menu.new-game" }, { "gui-map-generator.no-enemies-mode-checkbox" }, {
+      "gui-map-generator.peaceful-mode-checkbox",
+    }, { "gui-menu.mods" }
   elseif chapter == 8 and key == "done" then
     return { "gui-side-menu.production-statistics" }
   elseif key == "shortage" then
@@ -632,10 +637,21 @@ local function shows_solved(position, key)
     and chapter7.exercise_after(key) ~= nil
 end
 
+-- What the button to the next chapter says, or nil after the last one.
+local function next_caption(chapter)
+  local following = CHAPTERS[chapter + 1]
+  if not following then
+    return nil
+  elseif following == finish then
+    return { "road-to-automation.to-finish" }
+  end
+  return { "road-to-automation.next-chapter", chapter + 1 }
+end
+
 local function render(player, observed)
   local position, chapter, step, key = shown_goal(player)
   local last = CHAPTERS[chapter].DONE - 1
-  local prefix = "road-to-automation.chapter" .. chapter .. "-"
+  local prefix = "road-to-automation." .. progress.key(chapter) .. "-"
   local goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) }
   local solved = shows_solved(position, key)
   if solved then
@@ -649,7 +665,7 @@ local function render(player, observed)
     how = { prefix .. "how-" .. key, hint_words(chapter, key) },
     has_previous = position > 1,
     has_next = position < reached_position(),
-    next_chapter = chapter == storage.chapter and key == "done" and CHAPTERS[chapter + 1] and chapter + 1 or nil,
+    next_chapter = chapter == storage.chapter and key == "done" and next_caption(chapter) or nil,
     has_sample = SAMPLES[key] ~= nil,
     travel = travel_choice(player, chapter),
     has_reset = repair.is_away(player),
@@ -692,6 +708,14 @@ local function limit_research(force)
   if current and current.name ~= chapter4.RESEARCH then
     force.research_queue = {}
   end
+end
+
+-- For players who go on in the same factory after the main scenario.
+local function offer_all_research(force)
+  for _, name in ipairs(storage.hidden_research) do
+    force.technologies[name].enabled = true
+  end
+  storage.hidden_research = {}
 end
 
 local function offer_research(force, name)
@@ -742,6 +766,9 @@ local function update()
     for _, name in ipairs(chapter6.TECHNOLOGIES) do
       offer_research(game.forces.player, name)
     end
+  end
+  if CHAPTERS[chapter] == finish then
+    offer_all_research(game.forces.player)
   end
   if chapter == 8 and not storage.limit_advised and observed.unlimited_belts > chapter8.SURPLUS then
     storage.limit_advised = true

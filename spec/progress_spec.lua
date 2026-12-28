@@ -1,4 +1,5 @@
 local chapter1 = require("lib.chapter1")
+local finish = require("lib.finish")
 local progress = require("lib.progress")
 
 describe("progress", function()
@@ -25,6 +26,13 @@ describe("progress", function()
   end)
 end)
 
+describe("progress.key", function()
+  it("numbers the chapters and names the final page", function()
+    assert.are.equal("chapter8", progress.key(8))
+    assert.are.equal("finish", progress.key(9))
+  end)
+end)
+
 describe("progress.browse", function()
   it("moves back to an earlier goal", function()
     assert.are.equal(2, progress.browse(3, -1, 3))
@@ -46,10 +54,17 @@ describe("progress.browse", function()
 
   it("announces the end of each chapter with its own sound", function()
     for chapter, steps in ipairs(progress.CHAPTERS) do
-      local position = progress.position(chapter, steps.DONE)
-      assert.are.equal("utility/achievement_unlocked", progress.cue(position, position - 1))
-      assert.are.equal("utility/new_objective", progress.cue(position - 1, position - 2))
+      if steps ~= finish then
+        local position = progress.position(chapter, steps.DONE)
+        assert.are.equal("utility/achievement_unlocked", progress.cue(position, position - 1))
+        assert.are.equal("utility/new_objective", progress.cue(position - 1, position - 2))
+      end
     end
+  end)
+
+  it("keeps the sound of winning for the final page", function()
+    local position = progress.position(#progress.CHAPTERS, finish.DONE)
+    assert.are.equal("utility/game_won", progress.cue(position, position - 1))
   end)
 
   it("plays one sound when several goals are passed at once", function()

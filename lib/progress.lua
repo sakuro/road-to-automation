@@ -8,11 +8,19 @@ local chapter5 = require("lib.chapter5")
 local chapter6 = require("lib.chapter6")
 local chapter7 = require("lib.chapter7")
 local chapter8 = require("lib.chapter8")
+local finish = require("lib.finish")
 
 local progress = {}
 
---- The chapters in order.
-progress.CHAPTERS = { chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7, chapter8 }
+--- The chapters in order, and the page that ends the main scenario.
+progress.CHAPTERS = { chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7, chapter8, finish }
+
+--- Returns what the locale names of a chapter start with.
+---@param chapter integer
+---@return string
+function progress.key(chapter)
+  return progress.CHAPTERS[chapter].KEY or "chapter" .. chapter
+end
 
 --- Returns the place of a chapter's step in the line of all goals.
 ---@param chapter integer
@@ -61,7 +69,10 @@ function progress.cue(position, seen)
     return nil
   end
   local chapter, step = progress.locate(position)
-  return step == progress.CHAPTERS[chapter].DONE and "utility/achievement_unlocked" or "utility/new_objective"
+  if step < progress.CHAPTERS[chapter].DONE then
+    return "utility/new_objective"
+  end
+  return progress.CHAPTERS[chapter].CUE or "utility/achievement_unlocked"
 end
 
 return progress
