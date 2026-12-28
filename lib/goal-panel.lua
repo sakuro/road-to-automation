@@ -18,12 +18,14 @@ local WIDTH = 480
 ---@field travel "go"|"home"|nil offers to go to the exercises or back
 ---@field has_next_exercise boolean offers to go on to the next exercise
 ---@field has_reset boolean offers to put the exercise back to the start
+---@field raid "ready"|"unready"|nil offers to start the raid, greyed out until it can
 local NEXT = NAME .. "-next"
 local NEXT_CHAPTER = NAME .. "-next-chapter"
 local SAMPLE = NAME .. "-sample"
 local TRAVEL = NAME .. "-travel"
 local RESET = NAME .. "-reset"
 local NEXT_EXERCISE = NAME .. "-next-exercise"
+local RAID = NAME .. "-raid"
 
 local function add_button(titlebar, name, sprite, tooltip)
   titlebar.add({
@@ -72,6 +74,13 @@ local function create(player)
     style = "confirm_button",
   })
   start.style.top_margin = 8
+  local attack = details.add({
+    type = "button",
+    name = RAID,
+    style = "confirm_button",
+    caption = { "road-to-automation.raid-start" },
+  })
+  attack.style.top_margin = 8
   local show = details.add({ type = "button", name = SAMPLE, caption = { "road-to-automation.show-sample" } })
   show.style.top_margin = 8
   local exercise = details.add({ type = "flow", name = "exercise", direction = "horizontal" })
@@ -93,7 +102,7 @@ end
 function goal_panel.show(player, content)
   local frame = player.gui.screen[NAME]
   local parts = frame and frame.body.heading and frame.body.details.exercise
-  if frame and not (parts and parts[NEXT_EXERCISE]) then
+  if frame and not (parts and parts[NEXT_EXERCISE] and frame.body.details[RAID]) then
     -- A save can hold a window from before these parts were added.
     frame.destroy()
     frame = nil
@@ -112,6 +121,9 @@ function goal_panel.show(player, content)
   frame.body.details.how.caption = content.how
   frame.body.details[NEXT_CHAPTER].visible = content.next_chapter ~= nil
   frame.body.details[NEXT_CHAPTER].caption = content.next_chapter or ""
+  frame.body.details[RAID].visible = content.raid ~= nil
+  frame.body.details[RAID].enabled = content.raid == "ready"
+  frame.body.details[RAID].tooltip = content.raid == "unready" and { "road-to-automation.raid-unready" } or ""
   frame.body.details[SAMPLE].visible = content.has_sample
   local exercise = frame.body.details.exercise
   exercise.visible = content.travel ~= nil or content.has_reset or content.has_next_exercise
@@ -159,6 +171,13 @@ end
 ---@return boolean
 function goal_panel.wants_next_exercise(element)
   return element.name == NEXT_EXERCISE
+end
+
+--- Tells whether a clicked element starts the raid.
+---@param element LuaGuiElement
+---@return boolean
+function goal_panel.starts_raid(element)
+  return element.name == RAID
 end
 
 --- Tells whether a clicked element puts the exercise back to the start.

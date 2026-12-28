@@ -27,9 +27,10 @@ describe("progress", function()
 end)
 
 describe("progress.key", function()
-  it("numbers the chapters and names the final page", function()
+  it("numbers the chapters, not counting the final page", function()
     assert.are.equal("chapter8", progress.key(8))
     assert.are.equal("finish", progress.key(9))
+    assert.are.equal("chapter9", progress.key(10))
   end)
 end)
 
@@ -63,7 +64,7 @@ describe("progress.browse", function()
   end)
 
   it("keeps the sound of winning for the final page", function()
-    local position = progress.position(#progress.CHAPTERS, finish.DONE)
+    local position = progress.position(9, finish.DONE)
     assert.are.equal("utility/game_won", progress.cue(position, position - 1))
   end)
 
