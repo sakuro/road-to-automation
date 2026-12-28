@@ -2,16 +2,11 @@
 -- body and items apart from those they left in the factory.
 local repair = {}
 
+local exercises = require("lib.exercises")
+
 local SURFACE = "road-to-automation-repair"
 local HALF = 32
 local ARRIVAL = { 0.5, 6.5 }
--- Enough to rebuild a part of the line in another way.
-local SUPPLIES = {
-  { name = "transport-belt", count = 10 },
-  { name = "inserter", count = 1 },
-  { name = "wooden-chest", count = 1 },
-}
-local STOCK = 400
 
 local function find_surface()
   return game.get_surface(SURFACE)
@@ -30,6 +25,24 @@ local function create_surface()
   })
   surface.request_to_generate_chunks({ 0, 0 }, 2)
   surface.force_generate_chunk_requests()
+  surface.always_day = true
+  return surface
+end
+
+--- Names the exercise that is placed now.
+---@return string
+function repair.current()
+  return storage.repair_exercise or exercises.FIRST
+end
+
+-- Clears the surface, except for players, and places the current exercise.
+local function place_exercise(surface)
+  local exercise = exercises.BY_NAME[repair.current()]
+  for _, entity in ipairs(surface.find_entities()) do
+    if entity.valid and entity.type ~= "character" then
+      entity.destroy()
+    end
+  end
   local tiles = {}
   for x = -HALF, HALF - 1 do
     for y = -HALF, HALF - 1 do
@@ -37,58 +50,36 @@ local function create_surface()
     end
   end
   surface.set_tiles(tiles)
-  surface.always_day = true
-  -- Power everywhere without poles, as this exercise is not about electricity.
-  surface.create_global_electric_network()
-  return surface
-end
-
--- Gears and copper are put on the belt from the same side. Inserters use the far
--- lane, so both end up on one lane, and the gears upstream leave no room for the
--- copper.
-local function build_line(surface)
-  local direction = defines.direction
-  local function build(name, x, y, facing)
-    return surface.create_entity({
-      name = name,
-      position = { x + 0.5, y + 0.5 },
-      direction = facing,
-      force = "player",
-    })
-  end
-  local source = build("electric-energy-interface", HALF - 3, -HALF + 3)
-  source.minable_flag = false
-  source.destructible = false
-  source.operable = false
-
-  local belts = {}
-  for x = -8, 3 do
-    belts[#belts + 1] = build("transport-belt", x, 0, direction.east)
-  end
-  for _, stock in ipairs({ { "iron-gear-wheel", -6 }, { "copper-plate", -3 } }) do
-    local item, x = table.unpack(stock)
-    build("wooden-chest", x, -2).insert({ name = item, count = STOCK })
-    -- An inserter's direction points at where it takes from.
-    build("inserter", x, -1, direction.north)
-  end
-  build("inserter", 4, 0, direction.west)
-  build("assembling-machine-1", 6, 0).set_recipe("automation-science-pack")
-  build("inserter", 8, 0, direction.west)
-  build("wooden-chest", 9, 0)
-  -- Already stopped when the player arrives.
-  for _, belt in ipairs(belts) do
-    for _, position in ipairs({ 0, 0.25, 0.5, 0.75 }) do
-      belt.get_transport_line(2).insert_at(position, { name = "iron-gear-wheel", count = 1 })
+  if exercise.power_everywhere ~= surface.has_global_electric_network then
+    if exercise.power_everywhere then
+      surface.create_global_electric_network()
+    else
+      surface.destroy_global_electric_network()
     end
   end
+  if exercise.power_everywhere then
+    local source = surface.create_entity({
+      name = "electric-energy-interface",
+      position = { HALF - 3, 3 - HALF },
+      force = "player",
+    })
+    source.minable_flag = false
+    source.destructible = false
+    source.operable = false
+  end
+  exercise.build(surface)
 end
 
 local function supply(player)
   player.clear_cursor()
   player.get_main_inventory().clear()
-  for _, stack in ipairs(SUPPLIES) do
+  for _, stack in ipairs(exercises.BY_NAME[repair.current()].supplies) do
     player.insert(stack)
   end
+end
+
+local function arrival(surface)
+  return surface.find_non_colliding_position("character", ARRIVAL, 10, 0.5) or ARRIVAL
 end
 
 --- Tells whether a player is at the exercises.
@@ -122,11 +113,11 @@ function repair.go(player)
   local surface = find_surface()
   if not surface then
     surface = create_surface()
-    build_line(surface)
+    place_exercise(surface)
   end
   storage.repair_homes = storage.repair_homes or {}
   storage.repair_homes[player.index] = player.character
-  local position = surface.find_non_colliding_position("character", ARRIVAL, 10, 0.5) or ARRIVAL
+  local position = arrival(surface)
   local character = surface.create_entity({ name = "character", position = position, force = player.force })
   switch_body(player, surface, position, character)
   supply(player)
@@ -158,17 +149,21 @@ function repair.reset()
   if not surface then
     return
   end
-  for _, entity in ipairs(surface.find_entities()) do
-    if entity.valid and entity.type ~= "character" then
-      entity.destroy()
-    end
-  end
-  build_line(surface)
+  place_exercise(surface)
   for _, player in pairs(game.players) do
     if repair.is_away(player) then
+      -- The new line may stand where the player was.
+      player.teleport(arrival(surface), surface)
       supply(player)
     end
   end
+end
+
+--- Replaces the exercise with another one.
+---@param name string
+function repair.start(name)
+  storage.repair_exercise = name
+  repair.reset()
 end
 
 -- Follows a lane downstream and tells whether it carries more than one item.
@@ -189,14 +184,45 @@ local function is_mixed(line)
   return false
 end
 
---- Looks at the line: how many packs its machines made, and whether a lane
---- carries more than one material.
----@return integer packs
----@return boolean mixed
+-- Counts the packs in chests that an inserter fills.
+local function count_delivered(surface)
+  local chests = {}
+  for _, inserter in ipairs(surface.find_entities_filtered({ type = "inserter" })) do
+    local target = inserter.drop_target
+    if target and target.type == "container" then
+      chests[target.unit_number] = target
+    end
+  end
+  local delivered = 0
+  for _, chest in pairs(chests) do
+    delivered = delivered + chest.get_item_count("automation-science-pack")
+  end
+  return delivered
+end
+
+local function count_powered_drills(surface)
+  local status = defines.entity_status
+  local powered = 0
+  for _, drill in ipairs(surface.find_entities_filtered({ name = "electric-mining-drill" })) do
+    if drill.status ~= status.low_power and drill.status ~= status.no_power then
+      powered = powered + 1
+    end
+  end
+  return powered
+end
+
+---@class RepairObservation
+---@field packs integer packs made in all by the machines that stand now
+---@field mixed boolean whether a lane carries more than one material
+---@field delivered integer packs in chests that an inserter fills
+---@field powered_drills integer electric drills with enough power
+
+--- Looks at the line of the current exercise.
+---@return RepairObservation
 function repair.observe()
   local surface = find_surface()
   if not surface then
-    return 0, false
+    return { packs = 0, mixed = false, delivered = 0, powered_drills = 0 }
   end
   local packs, mixed = 0, false
   for _, machine in ipairs(surface.find_entities_filtered({ name = "assembling-machine-1" })) do
@@ -210,7 +236,12 @@ function repair.observe()
       mixed = mixed or is_mixed(belt.get_transport_line(index))
     end
   end
-  return packs, mixed
+  return {
+    packs = packs,
+    mixed = mixed,
+    delivered = count_delivered(surface),
+    powered_drills = count_powered_drills(surface),
+  }
 end
 
 return repair

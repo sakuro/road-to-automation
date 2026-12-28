@@ -8,6 +8,7 @@ local chapter4 = require("lib.chapter4")
 local chapter5 = require("lib.chapter5")
 local chapter6 = require("lib.chapter6")
 local chapter7 = require("lib.chapter7")
+local exercises = require("lib.exercises")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
 local repair = require("lib.repair")
@@ -261,10 +262,38 @@ local function observe_repair()
       alt_mode = alt_mode or player.game_view_settings.show_entity_info
     end
   end
-  local packs, mixed = repair.observe()
-  storage.repair_clean = chapter7.count_clean(storage.repair_clean or 0, storage.repair_packs or 0, packs, mixed)
-  storage.repair_packs = packs
-  return arrived, alt_mode, storage.repair_clean
+  local name = repair.current()
+  local seen = repair.observe()
+  local made = math.max(0, seen.packs - (storage.repair_packs or 0))
+  storage.repair_clean =
+    chapter7.count_clean(storage.repair_clean or 0, storage.repair_packs or 0, seen.packs, seen.mixed)
+  storage.repair_packs = seen.packs
+  storage.repair_total = (storage.repair_total or 0) + made
+  storage.repair_history = storage.repair_history or {}
+  local rate = chapter7.record_rate(storage.repair_history, game.tick, storage.repair_total)
+
+  local powered = name == "shortage" and seen.powered_drills or 0
+  if powered < chapter7.POWERED_DRILL_GOAL then
+    storage.repair_powered_since = nil
+  else
+    storage.repair_powered_since = storage.repair_powered_since or game.tick
+  end
+  -- Each goal looks at its own exercise only: the line of the one before stands
+  -- until the player starts the next.
+  return {
+    arrived = arrived,
+    alt_mode = alt_mode,
+    clean_packs = name == "mixed" and storage.repair_clean or 0,
+    delivered_packs = name == "blocked" and seen.delivered or 0,
+    powered_drills = powered,
+    power_steady = storage.repair_powered_since ~= nil and game.tick - storage.repair_powered_since >= 180,
+    pack_rate = name == "slow" and rate or 0,
+  }
+end
+
+local function forget_repair()
+  storage.repair_clean, storage.repair_packs, storage.repair_total = 0, 0, 0
+  storage.repair_history, storage.repair_powered_since = {}, nil
 end
 
 local function observe()
@@ -274,7 +303,7 @@ local function observe()
   local powered_furnaces, powered_chest_inserters = observe_powered_inserters(surface, force)
   local powered_labs, packs_in_labs = observe_labs(surface, force)
   local gear_assemblers, pack_assemblers, assembled_packs = observe_assemblers(surface, force)
-  local arrived, alt_mode, clean_packs = observe_repair()
+  local exercise = observe_repair()
   local function owned(name)
     return count_held(name) + surface.count_entities_filtered({ name = name, force = force })
   end
@@ -320,9 +349,13 @@ local function observe()
     electric_drills = owned("electric-mining-drill"),
     fed_boilers = count_fed_boilers(surface, force),
     electric_iron_drills = count_electric_iron_drills(surface, force),
-    arrived = arrived,
-    alt_mode = alt_mode,
-    clean_packs = clean_packs,
+    arrived = exercise.arrived,
+    alt_mode = exercise.alt_mode,
+    clean_packs = exercise.clean_packs,
+    delivered_packs = exercise.delivered_packs,
+    powered_drills = exercise.powered_drills,
+    power_steady = exercise.power_steady,
+    pack_rate = exercise.pack_rate,
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
@@ -432,6 +465,12 @@ local function counts(key, observed)
     return { of(observed.electric_iron_drills, chapter6.IRON_DRILL_GOAL) }
   elseif key == "mixed" then
     return { of(observed.clean_packs, chapter7.PACK_GOAL) }
+  elseif key == "blocked" then
+    return { of(observed.delivered_packs, chapter7.DELIVERY_GOAL) }
+  elseif key == "shortage" then
+    return { of(observed.powered_drills, chapter7.POWERED_DRILL_GOAL) }
+  elseif key == "slow" then
+    return { of(observed.pack_rate, chapter7.RATE_GOAL) }
   end
   return {}
 end
@@ -447,6 +486,13 @@ local TABS = { "production", "logistics" }
 -- text can only be reached from here, not from our locale files.
 local STARTS_RESEARCH = { research = true, supply = true, ["next-research"] = true }
 
+-- The status shown on the machines, so that the reason names it alike.
+local STATUS_WORDS = {
+  mixed = "entity-status.item-ingredient-shortage",
+  blocked = "entity-status.full-output",
+  shortage = "entity-status.low-power",
+}
+
 -- The words of the game or of our buttons that a hint refers to.
 local function hint_words(chapter, key)
   if STARTS_RESEARCH[key] then
@@ -456,14 +502,19 @@ local function hint_words(chapter, key)
     return { "road-to-automation.repair-go" }, { "road-to-automation.repair-home" }
   elseif key == "mixed" then
     return { "road-to-automation.repair-reset" }
+  elseif chapter == 7 and key == "done" then
+    return { STATUS_WORDS.mixed }, { STATUS_WORDS.blocked }, { "gui-electric-network.satisfaction" }
+  elseif key == "shortage" then
+    return { "gui-electric-network.title" }, { "gui-electric-network.satisfaction" }, {
+      "gui-electric-network.production",
+    }
   elseif TABS[chapter] then
     return { "item-group-name." .. TABS[chapter] }
   end
 end
 
--- The status shown on the stopped machine, so that the reason names it alike.
 local function reason_word(key)
-  return key == "mixed" and { "entity-status.item-ingredient-shortage" } or nil
+  return STATUS_WORDS[key] and { STATUS_WORDS[key] } or nil
 end
 
 local function shown_goal(player)
@@ -479,6 +530,14 @@ local function travel_choice(player, chapter)
     return "home"
   end
   return chapter == 7 and storage.chapter == 7 and "go" or nil
+end
+
+-- Whether the shown goal is the current one and its exercise is not placed yet.
+local function awaits_exercise(player, position, key)
+  return repair.is_away(player)
+    and position == reached_position()
+    and exercises.BY_NAME[key] ~= nil
+    and repair.current() ~= key
 end
 
 local function render(player, observed)
@@ -497,6 +556,7 @@ local function render(player, observed)
     has_sample = SAMPLES[key] ~= nil,
     travel = travel_choice(player, chapter),
     has_reset = repair.is_away(player),
+    has_start = awaits_exercise(player, position, key),
   })
   sample.keep_only(player, SAMPLES[key])
 
@@ -716,7 +776,15 @@ script.on_event(defines.events.on_gui_click, function(event)
     return
   elseif goal_panel.wants_reset(event.element) then
     repair.reset()
-    storage.repair_clean, storage.repair_packs = 0, 0
+    forget_repair()
+    update()
+    return
+  elseif goal_panel.wants_start(event.element) then
+    local position, _, _, key = shown_goal(player)
+    if awaits_exercise(player, position, key) then
+      repair.start(key)
+      forget_repair()
+    end
     update()
     return
   end
