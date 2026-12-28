@@ -13,7 +13,7 @@ local WIDTH = 480
 ---@field how LocalisedString
 ---@field has_previous boolean
 ---@field has_next boolean
----@field next_chapter integer? the chapter that a button offers to start
+---@field next_chapter LocalisedString? the caption of a button that starts the next chapter
 ---@field has_sample boolean offers to show a working example
 ---@field travel "go"|"home"|nil offers to go to the exercises or back
 ---@field has_next_exercise boolean offers to go on to the next exercise
@@ -111,7 +111,7 @@ function goal_panel.show(player, content)
   frame.body.details.reason.caption = content.reason
   frame.body.details.how.caption = content.how
   frame.body.details[NEXT_CHAPTER].visible = content.next_chapter ~= nil
-  frame.body.details[NEXT_CHAPTER].caption = { "road-to-automation.next-chapter", content.next_chapter }
+  frame.body.details[NEXT_CHAPTER].caption = content.next_chapter or ""
   frame.body.details[SAMPLE].visible = content.has_sample
   local exercise = frame.body.details.exercise
   exercise.visible = content.travel ~= nil or content.has_reset or content.has_next_exercise
