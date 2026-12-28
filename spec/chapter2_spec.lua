@@ -9,7 +9,15 @@ local function number_of(name)
 end
 
 local function state(overrides)
-  local result = { belts = 0, inserters = 0, fed_furnaces = 0, coal_stock = 0, coal_furnaces = 0 }
+  local result = {
+    belts = 0,
+    inserters = 0,
+    fed_furnaces = 0,
+    coal_stock = 0,
+    coal_furnaces = 0,
+    emptied_furnaces = 0,
+    collected_plates = 0,
+  }
   for key, value in pairs(overrides or {}) do
     result[key] = value
   end
@@ -48,7 +56,31 @@ describe("chapter2.advance", function()
     assert.are.equal(number_of("merge"), chapter2.advance(number_of("merge"), state()))
   end)
 
-  it("completes once coal reaches both furnaces, with or without a chest", function()
-    assert.are.equal(chapter2.DONE, chapter2.advance(1, state({ coal_furnaces = chapter2.FURNACE_GOAL })))
+  it("asks to collect the plates once coal reaches both furnaces, with or without a chest", function()
+    assert.are.equal(number_of("collect"), chapter2.advance(1, state({ coal_furnaces = chapter2.FURNACE_GOAL })))
+  end)
+
+  it("keeps asking to collect while one furnace is left out", function()
+    local observed = state({ emptied_furnaces = 1, collected_plates = chapter2.PLATE_GOAL })
+    assert.are.equal(number_of("collect"), chapter2.advance(number_of("collect"), observed))
+  end)
+
+  it("keeps asking to collect while the plates are short", function()
+    local observed = state({ emptied_furnaces = chapter2.FURNACE_GOAL, collected_plates = chapter2.PLATE_GOAL - 1 })
+    assert.are.equal(number_of("collect"), chapter2.advance(number_of("collect"), observed))
+  end)
+
+  it("completes once plates from both furnaces are in one chest", function()
+    local observed = state({ emptied_furnaces = chapter2.FURNACE_GOAL, collected_plates = chapter2.PLATE_GOAL })
+    assert.are.equal(chapter2.DONE, chapter2.advance(number_of("collect"), observed))
+  end)
+
+  it("does not skip the coal for a chest of plates", function()
+    local observed = state({ emptied_furnaces = chapter2.FURNACE_GOAL, collected_plates = chapter2.PLATE_GOAL })
+    assert.are.equal(number_of("merge"), chapter2.advance(number_of("merge"), observed))
+  end)
+
+  it("stays complete when the plates are taken out", function()
+    assert.are.equal(chapter2.DONE, chapter2.advance(chapter2.DONE, state()))
   end)
 end)

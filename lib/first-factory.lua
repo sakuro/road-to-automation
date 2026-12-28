@@ -56,10 +56,10 @@ local function count_keys(set)
   return count
 end
 
--- Counts the furnaces that burner inserters feed from a belt, wherever the
--- player put them: those now smelting, and those with coal on that belt.
-local function count_belt_furnaces(surface, force)
-  local smelting, with_coal = {}, {}
+-- Looks at what the burner inserters do, wherever the player put them.
+local function observe_inserters(surface, force)
+  local smelting, with_coal, emptied = {}, {}, {}
+  local collected = 0
   for _, inserter in ipairs(surface.find_entities_filtered({ name = "burner-inserter", force = force })) do
     local furnace = find_at(surface, inserter.drop_position, { name = "stone-furnace" })
     local belt = furnace and find_at(surface, inserter.pickup_position, { type = "transport-belt" })
@@ -74,14 +74,27 @@ local function count_belt_furnaces(surface, force)
       end
       with_coal[id] = storage.coal_seen[id]
     end
+    local source = find_at(surface, inserter.pickup_position, { name = "stone-furnace" })
+    if source then
+      emptied[source.unit_number] = true
+    end
+    local chest = find_at(surface, inserter.drop_position, { type = "container" })
+    if chest then
+      collected = math.max(collected, chest.get_item_count("iron-plate"))
+    end
   end
-  return count_keys(smelting), count_keys(with_coal)
+  return {
+    fed_furnaces = count_keys(smelting),
+    coal_furnaces = count_keys(with_coal),
+    emptied_furnaces = count_keys(emptied),
+    collected_plates = collected,
+  }
 end
 
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
-  local fed_furnaces, coal_furnaces = count_belt_furnaces(surface, force)
+  local inserters = observe_inserters(surface, force)
   local observed = {
     near_iron = near_iron(),
     hand_mined = storage.hand_mined,
@@ -95,8 +108,10 @@ local function observe()
     belts = count_held("transport-belt") + surface.count_entities_filtered({ name = "transport-belt", force = force }),
     inserters = count_held("burner-inserter")
       + surface.count_entities_filtered({ name = "burner-inserter", force = force }),
-    fed_furnaces = fed_furnaces,
-    coal_furnaces = coal_furnaces,
+    fed_furnaces = inserters.fed_furnaces,
+    coal_furnaces = inserters.coal_furnaces,
+    emptied_furnaces = inserters.emptied_furnaces,
+    collected_plates = inserters.collected_plates,
     coal_stock = 0,
   }
   local counted = {}
@@ -157,6 +172,9 @@ local function counts(key, observed)
     return { of(observed.coal_stock, chapter2.COAL_GOAL) }
   elseif key == "merge" then
     return { of(observed.coal_furnaces, chapter2.FURNACE_GOAL) }
+  elseif key == "collect" then
+    local furnaces, furnace_goal = of(observed.emptied_furnaces, chapter2.FURNACE_GOAL)
+    return { furnaces, furnace_goal, of(observed.collected_plates, chapter2.PLATE_GOAL) }
   end
   return {}
 end
@@ -164,8 +182,8 @@ end
 -- The goals whose hint comes with a working example.
 local SAMPLES = { arrange = "inserter", merge = "merge" }
 
--- The goals whose hint names the logistics tab instead of the production tab.
-local LOGISTICS = { parts = true, stock = true }
+-- The crafting tab that a chapter's hints name.
+local TABS = { "production", "logistics" }
 
 local function shown_goal(player)
   local position = storage.viewed[player.index] or reached_position()
@@ -177,13 +195,12 @@ local function render(player, observed)
   local position, chapter, step, key = shown_goal(player)
   local last = CHAPTERS[chapter].DONE - 1
   local prefix = "road-to-automation.chapter" .. chapter .. "-"
-  local group = LOGISTICS[key] and "logistics" or "production"
 
   goal_panel.show(player, {
     title = { prefix .. "title", math.min(step, last), last },
     goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) },
     reason = { prefix .. "reason-" .. key },
-    how = { prefix .. "how-" .. key, { "item-group-name." .. group } },
+    how = { prefix .. "how-" .. key, { "item-group-name." .. TABS[chapter] } },
     has_previous = position > 1,
     has_next = position < reached_position(),
     next_chapter = chapter == 1 and key == "done" and storage.chapter == 1,

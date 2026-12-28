@@ -6,6 +6,8 @@ local chapter2 = {}
 ---@field fed_furnaces integer smelting furnaces that a fuelled inserter feeds from a belt
 ---@field coal_stock integer coal in the fullest chest that a coal drill fills
 ---@field coal_furnaces integer furnaces whose inserter has coal on the belt it takes from
+---@field emptied_furnaces integer furnaces that an inserter takes from
+---@field collected_plates integer iron plates in the fullest chest that an inserter fills
 
 --- Belts and inserters to have ready before the furnaces are moved. The belt
 --- count is a guide, since it depends on where the furnaces go.
@@ -18,10 +20,14 @@ chapter2.FURNACE_GOAL = 2
 --- Coal to collect in a chest, less than a minute's work for one drill.
 chapter2.COAL_GOAL = 10
 
---- The goals in the order they are shown, by the names used in the locale.
-chapter2.STEPS = { "parts", "arrange", "stock", "merge" }
+--- Iron plates to collect in one chest. An inserter without fuel still moves
+--- six or seven, so the goal must be well above what two of them bring.
+chapter2.PLATE_GOAL = 30
 
---- Step number that stands for the end of the goals written so far.
+--- The goals in the order they are shown, by the names used in the locale.
+chapter2.STEPS = { "parts", "arrange", "stock", "merge", "collect" }
+
+--- Step number that stands for a completed chapter.
 chapter2.DONE = #chapter2.STEPS + 1
 
 local number_of = {}
@@ -41,8 +47,11 @@ function chapter2.advance(step, observed)
   -- A chest of coal alone must not skip the belts, so it only counts once the
   -- furnaces have been fed from one.
   local arranged = step > number_of.arrange or observed.fed_furnaces >= chapter2.FURNACE_GOAL
-  if observed.coal_furnaces >= chapter2.FURNACE_GOAL then
-    reached = chapter2.DONE
+  local merged = step > number_of.merge or observed.coal_furnaces >= chapter2.FURNACE_GOAL
+  if merged then
+    local collected = observed.emptied_furnaces >= chapter2.FURNACE_GOAL
+      and observed.collected_plates >= chapter2.PLATE_GOAL
+    reached = collected and chapter2.DONE or number_of.collect
   elseif arranged then
     reached = observed.coal_stock >= chapter2.COAL_GOAL and number_of.merge or number_of.stock
   elseif observed.belts >= chapter2.BELT_GOAL and observed.inserters >= chapter2.INSERTER_GOAL then
