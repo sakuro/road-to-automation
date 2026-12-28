@@ -4,6 +4,7 @@
 local chapter1 = require("lib.chapter1")
 local chapter2 = require("lib.chapter2")
 local chapter3 = require("lib.chapter3")
+local chapter4 = require("lib.chapter4")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
 local sample = require("lib.sample")
@@ -132,6 +133,29 @@ local function observe_powered_inserters(surface, force)
   return count_keys(furnaces), chest_inserters
 end
 
+local function observe_labs(surface, force)
+  local powered, packs = 0, 0
+  for _, lab in ipairs(surface.find_entities_filtered({ name = "lab", force = force })) do
+    if lab.is_connected_to_electric_network() and lab.energy > 0 then
+      powered = powered + 1
+    end
+    packs = packs + lab.get_item_count("automation-science-pack")
+  end
+  return powered, packs
+end
+
+local function research_percent(force)
+  local technology = force.technologies[chapter4.RESEARCH]
+  if technology.researched then
+    return 100
+  end
+  local current = force.current_research
+  local progress_made = current and current.name == chapter4.RESEARCH and force.research_progress
+    or technology.saved_progress
+  -- Rounded up, so that the first bit of progress shows.
+  return math.min(99, math.ceil(progress_made * 100))
+end
+
 local function count_steamed_engines(surface, force)
   local count = 0
   for _, engine in ipairs(surface.find_entities_filtered({ name = "steam-engine", force = force })) do
@@ -147,6 +171,7 @@ local function observe()
   local force = game.forces.player
   local inserters = observe_inserters(surface, force)
   local powered_furnaces, powered_chest_inserters = observe_powered_inserters(surface, force)
+  local powered_labs, packs_in_labs = observe_labs(surface, force)
   local function owned(name)
     return count_held(name) + surface.count_entities_filtered({ name = name, force = force })
   end
@@ -177,6 +202,11 @@ local function observe()
     electric_inserters = owned("inserter"),
     powered_furnaces = powered_furnaces,
     powered_chest_inserters = powered_chest_inserters,
+    labs = owned("lab"),
+    powered_labs = powered_labs,
+    packs = count_held("automation-science-pack") + packs_in_labs,
+    research_percent = research_percent(force),
+    automation = force.technologies[chapter4.RESEARCH].researched,
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
@@ -262,6 +292,14 @@ local function counts(key, observed)
   elseif key == "replace" then
     local furnaces, furnace_goal = of(observed.powered_furnaces, chapter3.FURNACE_GOAL)
     return { furnaces, furnace_goal, of(observed.powered_chest_inserters, chapter3.CHEST_GOAL) }
+  elseif key == "lab" then
+    return { of(observed.labs, 1) }
+  elseif key == "place" then
+    return { of(observed.powered_labs, 1) }
+  elseif key == "packs" then
+    return { of(observed.packs, chapter4.PACK_GOAL) }
+  elseif key == "wait" then
+    return { of(observed.research_percent, 100) }
   end
   return {}
 end
@@ -304,11 +342,52 @@ local function render(player, observed)
   end
 end
 
+-- Leaves the first research as the only choice. The names are kept, so that a
+-- later chapter can offer the others again.
+local function limit_research(force)
+  if storage.hidden_research then
+    return
+  end
+  storage.hidden_research = {}
+  for name, technology in pairs(force.technologies) do
+    -- The pack's own technology unlocks by crafting a lab, so it must stay.
+    if
+      technology.enabled
+      and not technology.researched
+      and name ~= chapter4.RESEARCH
+      and name ~= "automation-science-pack"
+    then
+      technology.enabled = false
+      storage.hidden_research[#storage.hidden_research + 1] = name
+    end
+  end
+  local current = force.current_research
+  if current and current.name ~= chapter4.RESEARCH then
+    force.research_queue = {}
+  end
+end
+
+local function show_research_info()
+  for _, player in pairs(game.players) do
+    local view = player.game_view_settings
+    if not view.show_research_info then
+      view.show_research_info = true
+      player.game_view_settings = view
+    end
+  end
+end
+
 local function update()
+  if storage.chapter == 4 then
+    limit_research(game.forces.player)
+  end
   local observed = observe()
   local before = reached_position()
   local chapter = storage.chapter
   storage[step_key(chapter)] = CHAPTERS[chapter].advance(reached_step(chapter), observed)
+  if chapter == 4 and chapter4.needs_research_screen(reached_step(4)) then
+    show_research_info()
+  end
   if reached_position() ~= before then
     -- A new goal takes over from whatever the player was reading.
     storage.viewed = {}
@@ -389,7 +468,11 @@ end)
 
 -- Technologies that unlock by themselves along the way. The game announces them
 -- without saying what to do, so a line of ours follows.
-local UNLOCK_NOTICES = { ["steam-power"] = "steam-power-later", electronics = "electronics-unlocked" }
+local UNLOCK_NOTICES = {
+  ["steam-power"] = "steam-power-later",
+  electronics = "electronics-unlocked",
+  ["automation-science-pack"] = "science-pack-unlocked",
+}
 
 script.on_event(defines.events.on_research_finished, function(event)
   local notice = UNLOCK_NOTICES[event.research.name]
