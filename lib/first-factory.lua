@@ -8,8 +8,10 @@ local chapter4 = require("lib.chapter4")
 local chapter5 = require("lib.chapter5")
 local chapter6 = require("lib.chapter6")
 local chapter7 = require("lib.chapter7")
+local chapter8 = require("lib.chapter8")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
+local rate = require("lib.rate")
 local repair = require("lib.repair")
 local sample = require("lib.sample")
 local starting_items = require("lib.starting-items")
@@ -270,7 +272,7 @@ local function observe_repair()
   storage.repair_packs = seen.packs
   storage.repair_total = (storage.repair_total or 0) + made
   storage.repair_history = storage.repair_history or {}
-  local rate = chapter7.record_rate(storage.repair_history, game.tick, storage.repair_total)
+  local pack_rate = rate.record(storage.repair_history, game.tick, storage.repair_total, chapter7.RATE_WINDOW)
 
   local powered = name == "shortage" and seen.powered_drills or 0
   if powered < chapter7.POWERED_DRILL_GOAL then
@@ -287,7 +289,7 @@ local function observe_repair()
     delivered_packs = name == "blocked" and seen.delivered or 0,
     powered_drills = powered,
     power_steady = storage.repair_powered_since ~= nil and game.tick - storage.repair_powered_since >= 180,
-    pack_rate = name == "slow" and rate or 0,
+    pack_rate = name == "slow" and pack_rate or 0,
   }
   -- Kept, so that experiments with a repaired line do not take it back.
   -- The last one completes the chapter, which has its own sound.
@@ -306,6 +308,58 @@ local function forget_repair()
   storage.repair_solved = nil
 end
 
+-- Counts an item in the chests that inserters fill, but no more than machines
+-- made, so that items put in by hand do not count.
+local function count_stored(surface, force, item)
+  local made = 0
+  for _, machine in ipairs(surface.find_entities_filtered({ type = "assembling-machine", force = force })) do
+    local recipe = machine.get_recipe()
+    if recipe and recipe.name == item then
+      made = made + machine.products_finished * recipe.products[1].amount
+    end
+  end
+  local stored, unlimited, counted = 0, 0, {}
+  for _, inserter in ipairs(surface.find_entities_filtered({ type = "inserter", force = force })) do
+    local chest = find_at(surface, inserter.drop_position, { type = "container" })
+    if chest and not counted[chest.unit_number] then
+      counted[chest.unit_number] = true
+      local count = chest.get_item_count(item)
+      stored = stored + count
+      local inventory = chest.get_inventory(defines.inventory.chest)
+      if inventory.get_bar() > #inventory then
+        unlimited = math.max(unlimited, count)
+      end
+    end
+  end
+  return math.min(stored, made), unlimited
+end
+
+-- Looks at the parts and packs of chapter 8.
+local function observe_logistic(surface, force)
+  local packs = 0
+  for _, machine in ipairs(surface.find_entities_filtered({ type = "assembling-machine", force = force })) do
+    local recipe = machine.get_recipe()
+    if recipe and recipe.name == "logistic-science-pack" then
+      packs = packs + machine.products_finished
+    end
+  end
+  -- A total of its own, since a machine that is picked up takes its count along.
+  storage.logistic_total = (storage.logistic_total or 0) + math.max(0, packs - (storage.logistic_packs or 0))
+  storage.logistic_packs = packs
+  storage.logistic_history = storage.logistic_history or {}
+  local recent = rate.record(storage.logistic_history, game.tick, storage.logistic_total, chapter8.RATE_WINDOW)
+
+  local belts, unlimited_belts = count_stored(surface, force, "transport-belt")
+  local inserters = count_stored(surface, force, "inserter")
+  return {
+    belts = belts,
+    unlimited_belts = unlimited_belts,
+    inserters = inserters,
+    packs = storage.logistic_total,
+    rate = recent,
+  }
+end
+
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
@@ -314,6 +368,7 @@ local function observe()
   local powered_labs, packs_in_labs = observe_labs(surface, force)
   local gear_assemblers, pack_assemblers, assembled_packs = observe_assemblers(surface, force)
   local exercise = observe_repair()
+  local logistic = observe_logistic(surface, force)
   local function owned(name)
     return count_held(name) + surface.count_entities_filtered({ name = name, force = force })
   end
@@ -367,6 +422,11 @@ local function observe()
     powered_drills = exercise.powered_drills,
     power_steady = exercise.power_steady,
     pack_rate = exercise.pack_rate,
+    stored_belts = logistic.belts,
+    unlimited_belts = logistic.unlimited_belts,
+    stored_inserters = logistic.inserters,
+    logistic_packs = logistic.packs,
+    logistic_rate = logistic.rate,
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
@@ -482,6 +542,13 @@ local function counts(key, observed)
     return { of(observed.powered_drills, chapter7.POWERED_DRILL_GOAL) }
   elseif key == "slow" then
     return { of(observed.pack_rate, chapter7.RATE_GOAL) }
+  elseif key == "stores" then
+    local belts, belt_goal = of(observed.stored_belts, chapter8.BELT_GOAL)
+    return { belts, belt_goal, of(observed.stored_inserters, chapter8.INSERTER_GOAL) }
+  elseif key == "logistic" then
+    return { of(observed.logistic_packs, 1) }
+  elseif key == "pace" then
+    return { of(observed.logistic_rate, chapter8.RATE_GOAL) }
   end
   return {}
 end
@@ -515,6 +582,10 @@ local function hint_words(chapter, key)
     return { "road-to-automation.repair-reset" }
   elseif chapter == 7 and key == "done" then
     return { STATUS_WORDS.mixed }, { STATUS_WORDS.blocked }, { "gui-electric-network.satisfaction" }
+  elseif key == "pace" then
+    return { "gui-production.production" }, { "gui-side-menu.production-statistics" }
+  elseif chapter == 8 and key == "done" then
+    return { "gui-side-menu.production-statistics" }
   elseif key == "shortage" then
     return { "gui-electric-network.title" }, { "gui-electric-network.satisfaction" }, {
       "gui-electric-network.production",
@@ -671,6 +742,10 @@ local function update()
     for _, name in ipairs(chapter6.TECHNOLOGIES) do
       offer_research(game.forces.player, name)
     end
+  end
+  if chapter == 8 and not storage.limit_advised and observed.unlimited_belts > chapter8.SURPLUS then
+    storage.limit_advised = true
+    game.print({ "road-to-automation.limit-advice" })
   end
   if reached_position() ~= before then
     -- A new goal takes over from whatever the player was reading.

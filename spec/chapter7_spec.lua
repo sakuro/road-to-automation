@@ -83,36 +83,6 @@ describe("chapter7.exercise_after", function()
   end)
 end)
 
-describe("chapter7.record_rate", function()
-  it("counts from the start during the first minute", function()
-    local history = {}
-    assert.are.equal(0, chapter7.record_rate(history, 100, 0))
-    assert.are.equal(7, chapter7.record_rate(history, 1900, 7))
-  end)
-
-  it("forgets what is older than a minute", function()
-    local history = {}
-    local rate
-    for second = 0, 180 do
-      -- One pack every 2 seconds, then none after 2 minutes.
-      rate = chapter7.record_rate(history, second * 60, math.floor(math.min(second, 120) / 2))
-      if second == 120 then
-        assert.are.equal(30, rate)
-      end
-    end
-    assert.are.equal(0, rate)
-    assert.is_true(#history <= 61)
-  end)
-
-  it("does not grow when looked at more often than once a second", function()
-    local history = {}
-    for tick = 0, 59 do
-      chapter7.record_rate(history, tick, tick)
-    end
-    assert.are.equal(1, #history)
-  end)
-end)
-
 describe("chapter7.count_clean", function()
   it("adds the packs made since the last look", function()
     assert.are.equal(4, chapter7.count_clean(1, 10, 13, false))

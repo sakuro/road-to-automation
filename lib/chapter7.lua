@@ -27,8 +27,8 @@ chapter7.POWERED_DRILL_GOAL = 12
 --- neither more machines nor another furnace alone gets beyond 19.
 chapter7.RATE_GOAL = 25
 
-local MINUTE = 60 * 60
-local SECOND = 60
+--- The time in ticks that the rate is measured over.
+chapter7.RATE_WINDOW = 60 * 60
 
 --- The goals in the order they are shown, by the names used in the locale.
 chapter7.STEPS = { "visit", "alt", "mixed", "blocked", "shortage", "slow" }
@@ -52,23 +52,6 @@ function chapter7.count_clean(clean, before, now, mixed)
     return 0
   end
   return clean + math.max(0, now - before)
-end
-
---- Notes how many packs were made so far, and returns how many of them in the
---- last minute.
----@param history { tick: integer, total: integer }[] earlier notes, oldest first; changed in place
----@param tick integer
----@param total integer
----@return integer
-function chapter7.record_rate(history, tick, total)
-  local last = history[#history]
-  if not last or tick - last.tick >= SECOND then
-    history[#history + 1] = { tick = tick, total = total }
-  end
-  while history[2] and history[2].tick <= tick - MINUTE do
-    table.remove(history, 1)
-  end
-  return total - history[1].total
 end
 
 --- Tells whether an exercise meets its goal.
