@@ -13,7 +13,7 @@ local WIDTH = 480
 ---@field how LocalisedString
 ---@field has_previous boolean
 ---@field has_next boolean
----@field next_chapter boolean offers to start the next chapter
+---@field next_chapter integer? the chapter that a button offers to start
 ---@field has_sample boolean offers to show a working example
 local NEXT = NAME .. "-next"
 local NEXT_CHAPTER = NAME .. "-next-chapter"
@@ -64,7 +64,6 @@ local function create(player)
     type = "button",
     name = NEXT_CHAPTER,
     style = "confirm_button",
-    caption = { "road-to-automation.next-chapter" },
   })
   start.style.top_margin = 8
   local show = details.add({ type = "button", name = SAMPLE, caption = { "road-to-automation.show-sample" } })
@@ -94,7 +93,8 @@ function goal_panel.show(player, content)
   frame.body.heading.goal.caption = content.goal
   frame.body.details.reason.caption = content.reason
   frame.body.details.how.caption = content.how
-  frame.body.details[NEXT_CHAPTER].visible = content.next_chapter
+  frame.body.details[NEXT_CHAPTER].visible = content.next_chapter ~= nil
+  frame.body.details[NEXT_CHAPTER].caption = { "road-to-automation.next-chapter", content.next_chapter }
   frame.body.details[SAMPLE].visible = content.has_sample
 end
 

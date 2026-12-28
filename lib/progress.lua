@@ -2,15 +2,23 @@
 -- can still be read.
 local chapter1 = require("lib.chapter1")
 local chapter2 = require("lib.chapter2")
+local chapter3 = require("lib.chapter3")
 
 local progress = {}
+
+--- The chapters in order.
+progress.CHAPTERS = { chapter1, chapter2, chapter3 }
 
 --- Returns the place of a chapter's step in the line of all goals.
 ---@param chapter integer
 ---@param step integer
 ---@return integer
 function progress.position(chapter, step)
-  return chapter == 1 and step or chapter1.DONE + step
+  local before = 0
+  for number = 1, chapter - 1 do
+    before = before + progress.CHAPTERS[number].DONE
+  end
+  return before + step
 end
 
 --- Returns the chapter and step at a place in the line of all goals.
@@ -18,10 +26,12 @@ end
 ---@return integer chapter
 ---@return integer step
 function progress.locate(position)
-  if position <= chapter1.DONE then
-    return 1, position
+  local chapter = 1
+  while position > progress.CHAPTERS[chapter].DONE do
+    position = position - progress.CHAPTERS[chapter].DONE
+    chapter = chapter + 1
   end
-  return 2, position - chapter1.DONE
+  return chapter, position
 end
 
 --- Returns the place to show after browsing from the shown one.
@@ -46,8 +56,7 @@ function progress.cue(position, seen)
     return nil
   end
   local chapter, step = progress.locate(position)
-  local done = chapter == 1 and chapter1.DONE or chapter2.DONE
-  return step == done and "utility/achievement_unlocked" or "utility/new_objective"
+  return step == progress.CHAPTERS[chapter].DONE and "utility/achievement_unlocked" or "utility/new_objective"
 end
 
 return progress
