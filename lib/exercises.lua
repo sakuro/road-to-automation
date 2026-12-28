@@ -197,7 +197,9 @@ exercises.BY_NAME = {
       { name = "stone-furnace", count = 1 },
       { name = "inserter", count = 6 },
       { name = "transport-belt", count = 5 },
-      { name = "coal", count = 10 },
+      -- About 37 minutes in one furnace: running out of fuel would look like
+      -- another slow step.
+      { name = "coal", count = 50 },
     },
     power_everywhere = true,
     build = build_slow,
