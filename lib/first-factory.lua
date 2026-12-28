@@ -12,7 +12,6 @@ local chapter8 = require("lib.chapter8")
 local chapter9 = require("lib.chapter9")
 local finish = require("lib.finish")
 local goal_panel = require("lib.goal-panel")
-local mod_check = require("lib.mod-check")
 local progress = require("lib.progress")
 local raid = require("lib.raid")
 local rate = require("lib.rate")
@@ -842,17 +841,17 @@ local function show_on_next_tick()
 end
 
 script.on_load(function()
-  if storage.refused then
+  if refusal.is_needed() then
     refusal.take_over()
   elseif storage.window_pending then
     show_on_next_tick()
   end
 end)
 
+script.on_configuration_changed(refusal.withdraw)
+
 script.on_init(function()
-  -- Only for a new game: a mod added later must not lock players out of a factory
-  -- they have already built.
-  if mod_check.has_others(script.active_mods) then
+  if refusal.is_needed() then
     refusal.start()
     return
   end
