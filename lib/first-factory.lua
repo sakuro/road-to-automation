@@ -342,21 +342,25 @@ local function render(player, observed)
   end
 end
 
--- Leaves the first research as the only choice. The names are kept, so that a
--- later chapter can offer the others again.
+-- What the chapters so far use: technologies that unlock by themselves, and the
+-- first research to choose.
+local USED_TECHNOLOGIES = {
+  ["steam-power"] = true,
+  electronics = true,
+  ["automation-science-pack"] = true,
+  [chapter4.RESEARCH] = true,
+}
+
+-- Hides the other technologies from the start, since players can open the
+-- research screen at any time. The names are kept, so that a later chapter can
+-- offer them again.
 local function limit_research(force)
   if storage.hidden_research then
     return
   end
   storage.hidden_research = {}
   for name, technology in pairs(force.technologies) do
-    -- The pack's own technology unlocks by crafting a lab, so it must stay.
-    if
-      technology.enabled
-      and not technology.researched
-      and name ~= chapter4.RESEARCH
-      and name ~= "automation-science-pack"
-    then
+    if technology.enabled and not technology.researched and not USED_TECHNOLOGIES[name] then
       technology.enabled = false
       storage.hidden_research[#storage.hidden_research + 1] = name
     end
@@ -378,9 +382,8 @@ local function show_research_info()
 end
 
 local function update()
-  if storage.chapter == 4 then
-    limit_research(game.forces.player)
-  end
+  -- Already done in a new game; this is for saves from before it was.
+  limit_research(game.forces.player)
   local observed = observe()
   local before = reached_position()
   local chapter = storage.chapter
@@ -430,6 +433,7 @@ script.on_init(function()
   storage.viewed = {}
   storage.seen = {}
   storage.coal_seen = {}
+  limit_research(game.forces.player)
 end)
 
 script.on_event(defines.events.on_player_created, function(event)
