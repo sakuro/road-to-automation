@@ -461,6 +461,11 @@ local function hint_words(chapter, key)
   end
 end
 
+-- The status shown on the stopped machine, so that the reason names it alike.
+local function reason_word(key)
+  return key == "mixed" and { "entity-status.item-ingredient-shortage" } or nil
+end
+
 local function shown_goal(player)
   local position = storage.viewed[player.index] or reached_position()
   local chapter, step = progress.locate(position)
@@ -484,7 +489,7 @@ local function render(player, observed)
   goal_panel.show(player, {
     title = { prefix .. "title", math.min(step, last), last },
     goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) },
-    reason = { prefix .. "reason-" .. key },
+    reason = { prefix .. "reason-" .. key, reason_word(key) },
     how = { prefix .. "how-" .. key, hint_words(chapter, key) },
     has_previous = position > 1,
     has_next = position < reached_position(),
