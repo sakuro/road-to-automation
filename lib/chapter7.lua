@@ -2,6 +2,7 @@ local chapter7 = {}
 
 ---@class Chapter7Observation
 ---@field arrived boolean whether a player is or was at the place of the exercises
+---@field exercise string the exercise that is placed now, by the name of its step
 ---@field alt_mode boolean whether a player there sees the details of machines
 ---@field clean_packs integer packs made in a row without mixed materials
 ---@field delivered_packs integer packs that inserters put into a chest
@@ -70,6 +71,28 @@ function chapter7.record_rate(history, tick, total)
   return total - history[1].total
 end
 
+--- Tells whether an exercise meets its goal.
+---@param name string
+---@param observed Chapter7Observation
+---@return boolean
+function chapter7.is_solved(name, observed)
+  if name == "mixed" then
+    return observed.clean_packs >= chapter7.PACK_GOAL
+  elseif name == "blocked" then
+    return observed.delivered_packs >= chapter7.DELIVERY_GOAL
+  elseif name == "shortage" then
+    return observed.power_steady
+  end
+  return observed.pack_rate >= chapter7.RATE_GOAL
+end
+
+--- Names the exercise that follows another.
+---@param name string
+---@return string? next nil after the last one
+function chapter7.exercise_after(name)
+  return chapter7.STEPS[number_of[name] + 1]
+end
+
 --- Returns the step to show, given the one shown so far and what was observed.
 ---
 --- The result never goes back, so returning to the factory does not repeat the
@@ -85,16 +108,12 @@ function chapter7.advance(step, observed)
   if reached == number_of.alt and observed.alt_mode then
     reached = number_of.mixed
   end
-  if reached == number_of.mixed and observed.clean_packs >= chapter7.PACK_GOAL then
-    reached = number_of.blocked
+  -- The player asks for the next exercise, which changes the line and the goal
+  -- together. Solving one only offers it.
+  if reached >= number_of.mixed and reached < chapter7.DONE then
+    reached = math.max(reached, number_of[observed.exercise])
   end
-  if reached == number_of.blocked and observed.delivered_packs >= chapter7.DELIVERY_GOAL then
-    reached = number_of.shortage
-  end
-  if reached == number_of.shortage and observed.power_steady then
-    reached = number_of.slow
-  end
-  if reached == number_of.slow and observed.pack_rate >= chapter7.RATE_GOAL then
+  if reached == number_of.slow and chapter7.is_solved("slow", observed) then
     reached = chapter7.DONE
   end
   return reached

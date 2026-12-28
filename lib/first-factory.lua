@@ -8,7 +8,6 @@ local chapter4 = require("lib.chapter4")
 local chapter5 = require("lib.chapter5")
 local chapter6 = require("lib.chapter6")
 local chapter7 = require("lib.chapter7")
-local exercises = require("lib.exercises")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
 local repair = require("lib.repair")
@@ -278,10 +277,10 @@ local function observe_repair()
   else
     storage.repair_powered_since = storage.repair_powered_since or game.tick
   end
-  -- Each goal looks at its own exercise only: the line of the one before stands
-  -- until the player starts the next.
-  return {
+  -- Each goal looks at its own exercise only.
+  local observed = {
     arrived = arrived,
+    exercise = name,
     alt_mode = alt_mode,
     clean_packs = name == "mixed" and storage.repair_clean or 0,
     delivered_packs = name == "blocked" and seen.delivered or 0,
@@ -289,11 +288,21 @@ local function observe_repair()
     power_steady = storage.repair_powered_since ~= nil and game.tick - storage.repair_powered_since >= 180,
     pack_rate = name == "slow" and rate or 0,
   }
+  -- Kept, so that experiments with a repaired line do not take it back.
+  -- The last one completes the chapter, which has its own sound.
+  if chapter7.exercise_after(name) and not storage.repair_solved and chapter7.is_solved(name, observed) then
+    storage.repair_solved = true
+    for _, player in pairs(game.players) do
+      player.play_sound({ path = "utility/new_objective" })
+    end
+  end
+  return observed
 end
 
 local function forget_repair()
   storage.repair_clean, storage.repair_packs, storage.repair_total = 0, 0, 0
   storage.repair_history, storage.repair_powered_since = {}, nil
+  storage.repair_solved = nil
 end
 
 local function observe()
@@ -350,6 +359,7 @@ local function observe()
     fed_boilers = count_fed_boilers(surface, force),
     electric_iron_drills = count_electric_iron_drills(surface, force),
     arrived = exercise.arrived,
+    exercise = exercise.exercise,
     alt_mode = exercise.alt_mode,
     clean_packs = exercise.clean_packs,
     delivered_packs = exercise.delivered_packs,
@@ -532,22 +542,37 @@ local function travel_choice(player, chapter)
   return chapter == 7 and storage.chapter == 7 and "go" or nil
 end
 
--- Whether the shown goal is the current one and its exercise is not placed yet.
-local function awaits_exercise(player, position, key)
-  return repair.is_away(player)
+-- The numbers of a solved exercise, whatever happened to its line since.
+local function full_counts(key)
+  local goals = {
+    mixed = chapter7.PACK_GOAL,
+    blocked = chapter7.DELIVERY_GOAL,
+    shortage = chapter7.POWERED_DRILL_GOAL,
+  }
+  return { goals[key], goals[key] }
+end
+
+-- Whether the shown goal is that of a solved exercise with another to follow.
+local function shows_solved(position, key)
+  return storage.repair_solved == true
     and position == reached_position()
-    and exercises.BY_NAME[key] ~= nil
-    and repair.current() ~= key
+    and repair.current() == key
+    and chapter7.exercise_after(key) ~= nil
 end
 
 local function render(player, observed)
   local position, chapter, step, key = shown_goal(player)
   local last = CHAPTERS[chapter].DONE - 1
   local prefix = "road-to-automation.chapter" .. chapter .. "-"
+  local goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) }
+  local solved = shows_solved(position, key)
+  if solved then
+    goal = { "road-to-automation.solved", { prefix .. "goal-" .. key, table.unpack(full_counts(key)) } }
+  end
 
   goal_panel.show(player, {
     title = { prefix .. "title", math.min(step, last), last },
-    goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) },
+    goal = goal,
     reason = { prefix .. "reason-" .. key, reason_word(key) },
     how = { prefix .. "how-" .. key, hint_words(chapter, key) },
     has_previous = position > 1,
@@ -556,7 +581,7 @@ local function render(player, observed)
     has_sample = SAMPLES[key] ~= nil,
     travel = travel_choice(player, chapter),
     has_reset = repair.is_away(player),
-    has_start = awaits_exercise(player, position, key),
+    has_next_exercise = solved and repair.is_away(player),
   })
   sample.keep_only(player, SAMPLES[key])
 
@@ -779,10 +804,11 @@ script.on_event(defines.events.on_gui_click, function(event)
     forget_repair()
     update()
     return
-  elseif goal_panel.wants_start(event.element) then
+  elseif goal_panel.wants_next_exercise(event.element) then
     local position, _, _, key = shown_goal(player)
-    if awaits_exercise(player, position, key) then
-      repair.start(key)
+    -- Another player may have pressed it first.
+    if shows_solved(position, key) then
+      repair.start(assert(chapter7.exercise_after(key)))
       forget_repair()
     end
     update()

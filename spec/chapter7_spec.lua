@@ -11,6 +11,7 @@ end
 local function state(changes)
   local observed = {
     arrived = false,
+    exercise = "mixed",
     alt_mode = false,
     clean_packs = 0,
     delivered_packs = 0,
@@ -34,39 +35,51 @@ describe("chapter7.advance", function()
     assert.are.equal(number_of("mixed"), chapter7.advance(1, state({ arrived = true, alt_mode = true })))
   end)
 
-  it("moves on with enough packs in a row", function()
+  it("stays on a solved exercise until the next one is placed", function()
     local mixed = number_of("mixed")
-    assert.are.equal(mixed, chapter7.advance(mixed, state({ clean_packs = chapter7.PACK_GOAL - 1 })))
-    assert.are.equal(number_of("blocked"), chapter7.advance(mixed, state({ clean_packs = chapter7.PACK_GOAL })))
+    assert.are.equal(mixed, chapter7.advance(mixed, state({ clean_packs = chapter7.PACK_GOAL })))
+    assert.are.equal(number_of("blocked"), chapter7.advance(mixed, state({ exercise = "blocked" })))
   end)
 
-  it("moves on when enough packs arrive in the chest", function()
-    local blocked = number_of("blocked")
-    assert.are.equal(blocked, chapter7.advance(blocked, state({ delivered_packs = chapter7.DELIVERY_GOAL - 1 })))
-    assert.are.equal(
-      number_of("shortage"),
-      chapter7.advance(blocked, state({ delivered_packs = chapter7.DELIVERY_GOAL }))
-    )
-  end)
-
-  it("moves on only when the power has been enough for a while", function()
-    local power = number_of("shortage")
-    local powered = { powered_drills = chapter7.POWERED_DRILL_GOAL }
-    assert.are.equal(power, chapter7.advance(power, state(powered)))
-    powered.power_steady = true
-    assert.are.equal(number_of("slow"), chapter7.advance(power, state(powered)))
-  end)
-
-  it("completes when the line is fast enough", function()
+  it("completes when the last line is fast enough", function()
     local slow = number_of("slow")
-    assert.are.equal(slow, chapter7.advance(slow, state({ pack_rate = chapter7.RATE_GOAL - 1 })))
-    assert.are.equal(chapter7.DONE, chapter7.advance(slow, state({ pack_rate = chapter7.RATE_GOAL })))
+    local observed = state({ exercise = "slow", pack_rate = chapter7.RATE_GOAL - 1 })
+    assert.are.equal(slow, chapter7.advance(slow, observed))
+    observed.pack_rate = chapter7.RATE_GOAL
+    assert.are.equal(chapter7.DONE, chapter7.advance(slow, observed))
   end)
 
   it("never goes back", function()
     for step = 1, chapter7.DONE do
       assert.are.equal(step, chapter7.advance(step, state()))
     end
+  end)
+end)
+
+describe("chapter7.is_solved", function()
+  it("looks at the goal of the named exercise only", function()
+    local solved = {
+      mixed = { clean_packs = chapter7.PACK_GOAL },
+      blocked = { delivered_packs = chapter7.DELIVERY_GOAL },
+      shortage = { power_steady = true },
+      slow = { pack_rate = chapter7.RATE_GOAL },
+    }
+    for name in pairs(solved) do
+      for other, changes in pairs(solved) do
+        assert.are.equal(name == other, chapter7.is_solved(name, state(changes)))
+      end
+    end
+  end)
+
+  it("needs the power to last, not only to reach every drill", function()
+    assert.is_false(chapter7.is_solved("shortage", state({ powered_drills = chapter7.POWERED_DRILL_GOAL })))
+  end)
+end)
+
+describe("chapter7.exercise_after", function()
+  it("follows the order of the steps and ends", function()
+    assert.are.equal("blocked", chapter7.exercise_after("mixed"))
+    assert.is_nil(chapter7.exercise_after("slow"))
   end)
 end)
 

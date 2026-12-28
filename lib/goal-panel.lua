@@ -16,14 +16,14 @@ local WIDTH = 480
 ---@field next_chapter integer? the chapter that a button offers to start
 ---@field has_sample boolean offers to show a working example
 ---@field travel "go"|"home"|nil offers to go to the exercises or back
----@field has_start boolean offers to place the exercise of this goal
+---@field has_next_exercise boolean offers to go on to the next exercise
 ---@field has_reset boolean offers to put the exercise back to the start
 local NEXT = NAME .. "-next"
 local NEXT_CHAPTER = NAME .. "-next-chapter"
 local SAMPLE = NAME .. "-sample"
 local TRAVEL = NAME .. "-travel"
 local RESET = NAME .. "-reset"
-local START = NAME .. "-start"
+local NEXT_EXERCISE = NAME .. "-next-exercise"
 
 local function add_button(titlebar, name, sprite, tooltip)
   titlebar.add({
@@ -78,9 +78,9 @@ local function create(player)
   exercise.style.top_margin = 8
   exercise.add({
     type = "button",
-    name = START,
+    name = NEXT_EXERCISE,
     style = "confirm_button",
-    caption = { "road-to-automation.repair-start" },
+    caption = { "road-to-automation.repair-next" },
   })
   exercise.add({ type = "button", name = TRAVEL })
   exercise.add({ type = "button", name = RESET, caption = { "road-to-automation.repair-reset" } })
@@ -93,7 +93,7 @@ end
 function goal_panel.show(player, content)
   local frame = player.gui.screen[NAME]
   local parts = frame and frame.body.heading and frame.body.details.exercise
-  if frame and not (parts and parts[START]) then
+  if frame and not (parts and parts[NEXT_EXERCISE]) then
     -- A save can hold a window from before these parts were added.
     frame.destroy()
     frame = nil
@@ -114,8 +114,8 @@ function goal_panel.show(player, content)
   frame.body.details[NEXT_CHAPTER].caption = { "road-to-automation.next-chapter", content.next_chapter }
   frame.body.details[SAMPLE].visible = content.has_sample
   local exercise = frame.body.details.exercise
-  exercise.visible = content.travel ~= nil or content.has_reset or content.has_start
-  exercise[START].visible = content.has_start
+  exercise.visible = content.travel ~= nil or content.has_reset or content.has_next_exercise
+  exercise[NEXT_EXERCISE].visible = content.has_next_exercise
   exercise[TRAVEL].visible = content.travel ~= nil
   exercise[TRAVEL].caption = content.travel and { "road-to-automation.repair-" .. content.travel } or ""
   exercise[RESET].visible = content.has_reset
@@ -154,11 +154,11 @@ function goal_panel.wants_travel(element)
   return element.name == TRAVEL
 end
 
---- Tells whether a clicked element asks for the exercise of the shown goal.
+--- Tells whether a clicked element asks for the next exercise.
 ---@param element LuaGuiElement
 ---@return boolean
-function goal_panel.wants_start(element)
-  return element.name == START
+function goal_panel.wants_next_exercise(element)
+  return element.name == NEXT_EXERCISE
 end
 
 --- Tells whether a clicked element puts the exercise back to the start.
