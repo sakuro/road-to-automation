@@ -583,7 +583,9 @@ local function hint_words(chapter, key)
   elseif chapter == 7 and key == "done" then
     return { STATUS_WORDS.mixed }, { STATUS_WORDS.blocked }, { "gui-electric-network.satisfaction" }
   elseif key == "pace" then
-    return { "gui-production.production" }
+    return { "gui-production.production" }, { "gui-side-menu.production-statistics" }
+  elseif chapter == 8 and key == "done" then
+    return { "gui-side-menu.production-statistics" }
   elseif key == "shortage" then
     return { "gui-electric-network.title" }, { "gui-electric-network.satisfaction" }, {
       "gui-electric-network.production",
