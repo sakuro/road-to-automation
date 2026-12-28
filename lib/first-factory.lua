@@ -122,6 +122,9 @@ local function counts(chapter, key, observed)
     return { of(observed.plates, chapter1.PLATE_GOAL) }
   elseif key == "stone" then
     return { of(observed.stone, chapter2.STONE_GOAL) }
+  elseif key == "craft" then
+    local drills, drill_goal = of(observed.drills, 1)
+    return { drills, drill_goal, of(observed.furnaces, 1) }
   elseif key == "parts" then
     local belts, belt_goal = of(observed.belts, chapter2.BELT_GOAL)
     return { belts, belt_goal, of(observed.inserters, chapter2.INSERTER_GOAL) }
