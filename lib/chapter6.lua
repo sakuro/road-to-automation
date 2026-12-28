@@ -3,10 +3,14 @@ local chapter6 = {}
 ---@class Chapter6Observation
 ---@field next_research_chosen boolean whether the research of this chapter is queued, running, or finished
 ---@field electric_drills integer electric mining drills held or placed
+---@field fed_boilers integer boilers that an inserter supplies with coal
 ---@field electric_iron_drills integer electric mining drills with power on iron ore
 
---- Electric mining drills to build, one for each burner drill on iron ore.
-chapter6.DRILL_GOAL = 2
+--- Electric mining drills to build: one for the boiler's coal and the rest for iron.
+chapter6.DRILL_GOAL = 3
+
+--- Electric mining drills to place on iron ore, one for each burner drill there.
+chapter6.IRON_DRILL_GOAL = 2
 
 --- The research to look for.
 chapter6.RESEARCH = "logistic-science-pack"
@@ -33,7 +37,10 @@ chapter6.TECHNOLOGIES = {
 }
 
 --- The goals in the order they are shown, by the names used in the locale.
-chapter6.STEPS = { "next-research", "electric-drills", "electrify" }
+---
+--- The boiler comes before the drills on iron ore, because those make it burn
+--- coal so much faster that refueling by hand ends in a blackout.
+chapter6.STEPS = { "next-research", "electric-drills", "feed-boiler", "electrify" }
 
 --- Step number that stands for a completed chapter.
 chapter6.DONE = #chapter6.STEPS + 1
@@ -53,10 +60,10 @@ end
 function chapter6.advance(step, observed)
   local reached = number_of["next-research"]
   if step > reached or observed.next_research_chosen then
-    if observed.electric_iron_drills >= chapter6.DRILL_GOAL then
-      reached = chapter6.DONE
+    if step >= number_of.electrify or observed.fed_boilers >= 1 then
+      reached = observed.electric_iron_drills >= chapter6.IRON_DRILL_GOAL and chapter6.DONE or number_of.electrify
     elseif observed.electric_drills >= chapter6.DRILL_GOAL then
-      reached = number_of.electrify
+      reached = number_of["feed-boiler"]
     else
       reached = number_of["electric-drills"]
     end

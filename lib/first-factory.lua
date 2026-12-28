@@ -175,16 +175,17 @@ local function observe_assemblers(surface, force)
   return gears, packs, assembled
 end
 
+local function can_run(inserter)
+  if inserter.burner then
+    return has_fuel(inserter)
+  end
+  return inserter.is_connected_to_electric_network() and inserter.energy > 0
+end
+
 local function count_lab_inserters(surface, force)
   local count = 0
   for _, inserter in ipairs(surface.find_entities_filtered({ type = "inserter", force = force })) do
-    local runs
-    if inserter.burner then
-      runs = has_fuel(inserter)
-    else
-      runs = inserter.is_connected_to_electric_network() and inserter.energy > 0
-    end
-    if runs and find_at(surface, inserter.drop_position, { name = "lab" }) then
+    if can_run(inserter) and find_at(surface, inserter.drop_position, { name = "lab" }) then
       count = count + 1
     end
   end
@@ -209,6 +210,22 @@ local function research_chosen(force, name)
     end
   end
   return false
+end
+
+-- Counts the boilers that burn coal which an inserter takes from a belt or a chest.
+local function count_fed_boilers(surface, force)
+  local fed = {}
+  for _, inserter in ipairs(surface.find_entities_filtered({ type = "inserter", force = force })) do
+    local boiler = find_at(surface, inserter.drop_position, { name = "boiler" })
+    if boiler and has_fuel(boiler) and can_run(inserter) then
+      local belt = find_at(surface, inserter.pickup_position, { type = "transport-belt" })
+      local chest = find_at(surface, inserter.pickup_position, { type = "container" })
+      if belt and coal_arrives(belt) or chest and chest.get_item_count("coal") > 0 then
+        fed[boiler.unit_number] = true
+      end
+    end
+  end
+  return count_keys(fed)
 end
 
 local function count_electric_iron_drills(surface, force)
@@ -282,6 +299,7 @@ local function observe()
     assembled_packs = assembled_packs,
     next_research_chosen = research_chosen(force, chapter6.RESEARCH),
     electric_drills = owned("electric-mining-drill"),
+    fed_boilers = count_fed_boilers(surface, force),
     electric_iron_drills = count_electric_iron_drills(surface, force),
   }
   local counted = {}
@@ -386,8 +404,10 @@ local function counts(key, observed)
     return { of(observed.assembled_packs, chapter5.PACK_GOAL) }
   elseif key == "electric-drills" then
     return { of(observed.electric_drills, chapter6.DRILL_GOAL) }
+  elseif key == "feed-boiler" then
+    return { of(observed.fed_boilers, 1) }
   elseif key == "electrify" then
-    return { of(observed.electric_iron_drills, chapter6.DRILL_GOAL) }
+    return { of(observed.electric_iron_drills, chapter6.IRON_DRILL_GOAL) }
   end
   return {}
 end
