@@ -908,13 +908,6 @@ script.on_event(defines.events.on_entity_died, function(event)
   raid.record_loss(event.entity)
 end)
 
-script.on_event(defines.events.on_player_respawned, function(event)
-  if not storage.corpse_told then
-    storage.corpse_told = true
-    game.get_player(event.player_index).print({ "road-to-automation.corpse-left" })
-  end
-end)
-
 script.on_event(defines.events.on_player_toggled_alt_mode, update)
 
 -- Crafting and taking out items should show at once, not on the next poll.
