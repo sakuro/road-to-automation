@@ -1,0 +1,41 @@
+local chapter2 = require("lib.chapter2")
+
+local function number_of(name)
+  for number, step in ipairs(chapter2.STEPS) do
+    if step == name then
+      return number
+    end
+  end
+end
+
+local function state(overrides)
+  local result = { belts = 0, inserters = 0, fed_furnaces = 0 }
+  for key, value in pairs(overrides or {}) do
+    result[key] = value
+  end
+  return result
+end
+
+describe("chapter2.advance", function()
+  it("starts at making belts and inserters", function()
+    assert.are.equal(number_of("parts"), chapter2.advance(1, state()))
+  end)
+
+  it("keeps asking for parts while the belts are short", function()
+    local observed = state({ belts = chapter2.BELT_GOAL - 1, inserters = chapter2.INSERTER_GOAL })
+    assert.are.equal(number_of("parts"), chapter2.advance(1, observed))
+  end)
+
+  it("asks to rearrange once enough parts are there", function()
+    local observed = state({ belts = chapter2.BELT_GOAL, inserters = chapter2.INSERTER_GOAL })
+    assert.are.equal(number_of("arrange"), chapter2.advance(1, observed))
+  end)
+
+  it("completes once inserters feed both furnaces", function()
+    assert.are.equal(chapter2.DONE, chapter2.advance(1, state({ fed_furnaces = chapter2.FURNACE_GOAL })))
+  end)
+
+  it("does not go back when a furnace waits for ore", function()
+    assert.are.equal(chapter2.DONE, chapter2.advance(chapter2.DONE, state()))
+  end)
+end)

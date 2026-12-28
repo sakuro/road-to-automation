@@ -12,7 +12,11 @@ local PREVIOUS = NAME .. "-previous"
 ---@field how LocalisedString
 ---@field has_previous boolean
 ---@field has_next boolean
+---@field next_chapter boolean offers to start the next chapter
+---@field has_sample boolean offers to show a working example
 local NEXT = NAME .. "-next"
+local NEXT_CHAPTER = NAME .. "-next-chapter"
+local SAMPLE = NAME .. "-sample"
 
 local function add_button(titlebar, name, sprite, tooltip)
   titlebar.add({
@@ -47,6 +51,15 @@ local function create(player)
   end
   body.goal.style.font = "default-bold"
   body.how.style.top_margin = 8
+  local start = body.add({
+    type = "button",
+    name = NEXT_CHAPTER,
+    style = "confirm_button",
+    caption = { "road-to-automation.next-chapter" },
+  })
+  start.style.top_margin = 8
+  local show = body.add({ type = "button", name = SAMPLE, caption = { "road-to-automation.show-sample" } })
+  show.style.top_margin = 8
   return frame
 end
 
@@ -61,6 +74,8 @@ function goal_panel.show(player, content)
   frame.body.goal.caption = content.goal
   frame.body.reason.caption = content.reason
   frame.body.how.caption = content.how
+  frame.body[NEXT_CHAPTER].visible = content.next_chapter
+  frame.body[SAMPLE].visible = content.has_sample
 end
 
 --- Tells which way a clicked element browses the goals.
@@ -73,6 +88,20 @@ function goal_panel.delta(element)
     return 1
   end
   return nil
+end
+
+--- Tells whether a clicked element starts the next chapter.
+---@param element LuaGuiElement
+---@return boolean
+function goal_panel.starts_next_chapter(element)
+  return element.name == NEXT_CHAPTER
+end
+
+--- Tells whether a clicked element asks for the working example.
+---@param element LuaGuiElement
+---@return boolean
+function goal_panel.wants_sample(element)
+  return element.name == SAMPLE
 end
 
 return goal_panel
