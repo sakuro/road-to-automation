@@ -42,22 +42,32 @@ local function create(player)
   add_button(titlebar, PREVIOUS, "utility/backward_arrow", { "road-to-automation.previous-goal" })
   add_button(titlebar, NEXT, "utility/forward_arrow", { "road-to-automation.next-goal" })
 
-  local body =
-    frame.add({ type = "frame", name = "body", style = "inside_shallow_frame_with_padding", direction = "vertical" })
-  for _, name in ipairs({ "goal", "reason", "how" }) do
-    local label = body.add({ type = "label", name = name })
+  local body = frame.add({ type = "frame", name = "body", style = "inside_shallow_frame", direction = "vertical" })
+
+  local heading = body.add({ type = "frame", name = "heading", style = "subheader_frame" })
+  heading.style.horizontally_stretchable = true
+  -- The style is one line high; 0 lifts the limit for goals of several lines.
+  heading.style.maximal_height = 0
+  heading.style.padding = { 8, 12 }
+  local goal = heading.add({ type = "label", name = "goal" })
+  goal.style.single_line = false
+  goal.style.font = "default-bold"
+
+  local details = body.add({ type = "flow", name = "details", direction = "vertical" })
+  details.style.padding = 12
+  for _, name in ipairs({ "reason", "how" }) do
+    local label = details.add({ type = "label", name = name })
     label.style.single_line = false
   end
-  body.goal.style.font = "default-bold"
-  body.how.style.top_margin = 8
-  local start = body.add({
+  details.how.style.top_margin = 8
+  local start = details.add({
     type = "button",
     name = NEXT_CHAPTER,
     style = "confirm_button",
     caption = { "road-to-automation.next-chapter" },
   })
   start.style.top_margin = 8
-  local show = body.add({ type = "button", name = SAMPLE, caption = { "road-to-automation.show-sample" } })
+  local show = details.add({ type = "button", name = SAMPLE, caption = { "road-to-automation.show-sample" } })
   show.style.top_margin = 8
   return frame
 end
@@ -66,17 +76,23 @@ end
 ---@param player LuaPlayer
 ---@param content GoalContent
 function goal_panel.show(player, content)
-  local frame = player.gui.screen[NAME] or create(player)
+  local frame = player.gui.screen[NAME]
+  if frame and not frame.body.heading then
+    -- A save can hold a window from before the goal had its own heading.
+    frame.destroy()
+    frame = nil
+  end
+  frame = frame or create(player)
   -- Set here rather than on creation, so that a window kept in a save follows.
   frame.body.style.width = 480
   frame.titlebar.title.caption = content.title
   frame.titlebar[PREVIOUS].enabled = content.has_previous
   frame.titlebar[NEXT].enabled = content.has_next
-  frame.body.goal.caption = content.goal
-  frame.body.reason.caption = content.reason
-  frame.body.how.caption = content.how
-  frame.body[NEXT_CHAPTER].visible = content.next_chapter
-  frame.body[SAMPLE].visible = content.has_sample
+  frame.body.heading.goal.caption = content.goal
+  frame.body.details.reason.caption = content.reason
+  frame.body.details.how.caption = content.how
+  frame.body.details[NEXT_CHAPTER].visible = content.next_chapter
+  frame.body.details[SAMPLE].visible = content.has_sample
 end
 
 --- Tells which way a clicked element browses the goals.

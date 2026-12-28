@@ -222,6 +222,13 @@ local function render(player, observed)
     has_sample = SAMPLES[key] ~= nil,
   })
   sample.keep_only(player, SAMPLES[key])
+
+  local seen = storage.seen[player.index] or 0
+  local cue = progress.cue(position, seen)
+  if cue then
+    player.play_sound({ path = cue })
+    storage.seen[player.index] = position
+  end
 end
 
 local function update()
@@ -241,6 +248,8 @@ local function update()
   if game.tick == 0 then
     return
   end
+  -- Missing from saves made before the sounds were added.
+  storage.seen = storage.seen or {}
   for _, player in pairs(game.players) do
     render(player, observed)
   end
@@ -272,6 +281,7 @@ script.on_init(function()
   storage.chapter1_step = 1
   storage.chapter2_step = 1
   storage.viewed = {}
+  storage.seen = {}
   storage.coal_seen = {}
 end)
 

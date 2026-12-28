@@ -26,4 +26,22 @@ describe("progress.browse", function()
   it("does not show a goal that was not reached", function()
     assert.are.equal(3, progress.browse(3, 1, 3))
   end)
+
+  it("announces a goal the first time only", function()
+    assert.are.equal("utility/new_objective", progress.cue(1, 0))
+    assert.is_nil(progress.cue(1, 1))
+    assert.is_nil(progress.cue(2, 5))
+  end)
+
+  it("announces the end of each chapter with its own sound", function()
+    for chapter, steps in ipairs({ require("lib.chapter1"), require("lib.chapter2") }) do
+      local position = progress.position(chapter, steps.DONE)
+      assert.are.equal("utility/achievement_unlocked", progress.cue(position, position - 1))
+      assert.are.equal("utility/new_objective", progress.cue(position - 1, position - 2))
+    end
+  end)
+
+  it("plays one sound when several goals are passed at once", function()
+    assert.are.equal("utility/new_objective", progress.cue(5, 2))
+  end)
 end)
