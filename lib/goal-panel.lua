@@ -4,6 +4,7 @@ local goal_panel = {}
 
 local NAME = "road-to-automation-goal"
 local PREVIOUS = NAME .. "-previous"
+local WIDTH = 480
 
 ---@class GoalContent
 ---@field title LocalisedString
@@ -45,7 +46,6 @@ local function create(player)
   local body = frame.add({ type = "frame", name = "body", style = "inside_shallow_frame", direction = "vertical" })
 
   local heading = body.add({ type = "frame", name = "heading", style = "subheader_frame" })
-  heading.style.horizontally_stretchable = true
   -- The style is one line high; 0 lifts the limit for goals of several lines.
   heading.style.maximal_height = 0
   heading.style.padding = { 8, 12 }
@@ -84,7 +84,10 @@ function goal_panel.show(player, content)
   end
   frame = frame or create(player)
   -- Set here rather than on creation, so that a window kept in a save follows.
-  frame.body.style.width = 480
+  -- The parts need it too: they would shrink to the wrapped text, not fill the body.
+  frame.body.style.width = WIDTH
+  frame.body.heading.style.width = WIDTH
+  frame.body.details.style.width = WIDTH
   frame.titlebar.title.caption = content.title
   frame.titlebar[PREVIOUS].enabled = content.has_previous
   frame.titlebar[NEXT].enabled = content.has_next
