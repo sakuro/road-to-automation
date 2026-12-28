@@ -262,6 +262,7 @@ local function observe_repair()
     end
   end
   local name = repair.current()
+  repair.make_room()
   local seen = repair.observe()
   local made = math.max(0, seen.packs - (storage.repair_packs or 0))
   storage.repair_clean =

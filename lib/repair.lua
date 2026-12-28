@@ -7,6 +7,8 @@ local exercises = require("lib.exercises")
 local SURFACE = "road-to-automation-repair"
 local HALF = 32
 local ARRIVAL = { 0.5, 6.5 }
+-- Half of a wooden chest.
+local ORE_LIMIT = 400
 
 local function find_surface()
   return game.get_surface(SURFACE)
@@ -201,21 +203,38 @@ local function count_delivered(surface)
 end
 
 local function count_powered_drills(surface)
-  local status = defines.entity_status
   local powered = 0
   for _, drill in ipairs(surface.find_entities_filtered({ name = "electric-mining-drill" })) do
-    if drill.status ~= status.low_power and drill.status ~= status.no_power then
+    -- One that stands still for another reason needs no power, so it proves nothing.
+    if drill.status == defines.entity_status.working then
       powered = powered + 1
     end
   end
   return powered
 end
 
+--- Takes ore out of chests that are getting full.
+---
+--- Drills with nowhere to put their ore stop and use no power, which would end
+--- the power shortage without a repair.
+function repair.make_room()
+  local surface = find_surface()
+  if not surface then
+    return
+  end
+  for _, chest in ipairs(surface.find_entities_filtered({ name = "wooden-chest" })) do
+    local surplus = chest.get_item_count("iron-ore") - ORE_LIMIT
+    if surplus > 0 then
+      chest.remove_item({ name = "iron-ore", count = surplus })
+    end
+  end
+end
+
 ---@class RepairObservation
 ---@field packs integer packs made in all by the machines that stand now
 ---@field mixed boolean whether a lane carries more than one material
 ---@field delivered integer packs in chests that an inserter fills
----@field powered_drills integer electric drills with enough power
+---@field powered_drills integer electric drills that run with enough power
 
 --- Looks at the line of the current exercise.
 ---@return RepairObservation
