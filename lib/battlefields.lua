@@ -148,11 +148,12 @@ battlefields.BY_NAME = {
     arrival = { -18, 10 },
     supplies = {
       { name = "gun-turret", count = 4 },
-      { name = "firearm-magazine", count = 40 },
+      -- Halved again and again, this leaves at least ten for each turret.
+      { name = "firearm-magazine", count = 80 },
       { name = "stone-wall", count = 8 },
     },
     attackers = CHOKEPOINT_NESTS,
-    wave = 30,
+    wave = 45,
     target = { -30, 0 },
     pollution = spread({ -30, 0 }, 70, 15),
     build = build_chokepoint,
