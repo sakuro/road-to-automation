@@ -23,17 +23,6 @@ function landscape.spots(line)
   return spots
 end
 
---- Makes a terrain of nothing but grass.
----@param half integer half of its width and height
----@return table terrain in the form of the modules in lib/terrain/
-function landscape.meadow(half)
-  local rows = {}
-  for number = 1, 2 * half do
-    rows[number] = "a" .. 2 * half
-  end
-  return { half = half, legend = { a = "grass-1" }, rows = rows, cliffs = {}, plants = {} }
-end
-
 --- Cuts the middle out of the ground of a larger terrain.
 ---@param terrain table a module of lib/terrain/
 ---@param half integer half of the new width and height
@@ -53,6 +42,41 @@ function landscape.middle(terrain, half)
     rows[number] = table.concat(row)
   end
   return { half = half, legend = terrain.legend, rows = rows, cliffs = {}, plants = {} }
+end
+
+-- Marks tiles that show the ground below, in modules that hold only water.
+local KEEP = "z"
+
+--- Lays water over a ground of the same size.
+---@param ground string[] rows
+---@param water string[] rows, whose letters the ground must not use
+---@return string[] rows
+function landscape.overlay(ground, water)
+  local rows = {}
+  for number, row in ipairs(water) do
+    local below, left = {}, 0
+    for _, run in ipairs(landscape.runs(ground[number])) do
+      below[#below + 1] = { letter = run.letter, first = left, last = left + run.count }
+      left = left + run.count
+    end
+    local merged, start = {}, 0
+    for _, run in ipairs(landscape.runs(row)) do
+      local stop = start + run.count
+      if run.letter ~= KEEP then
+        merged[#merged + 1] = run.letter .. run.count
+      else
+        for _, part in ipairs(below) do
+          local first, last = math.max(start, part.first), math.min(stop, part.last)
+          if first < last then
+            merged[#merged + 1] = part.letter .. last - first
+          end
+        end
+      end
+      start = stop
+    end
+    rows[number] = table.concat(merged)
+  end
+  return rows
 end
 
 --- Lists the lines of positions with the name of what stands there.

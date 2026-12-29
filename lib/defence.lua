@@ -256,7 +256,8 @@ function defence.attack()
   end
   local field = current_field()
   local units = {}
-  for _, position in ipairs(field.attackers) do
+  for _, attacker in ipairs(field.attackers) do
+    local position = attacker.from
     local group = surface.create_unit_group({ position = position, force = "enemy" })
     for _ = 1, field.wave do
       local spot = surface.find_non_colliding_position("small-biter", position, 20, 0.5)
@@ -268,7 +269,7 @@ function defence.attack()
     end
     group.set_command({
       type = defines.command.attack_area,
-      destination = field.target,
+      destination = attacker.target,
       radius = 20,
       distraction = defines.distraction.by_anything,
     })

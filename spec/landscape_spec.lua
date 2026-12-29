@@ -1,4 +1,5 @@
 local landscape = require("lib.landscape")
+local pass = require("lib.terrain.chokepoint")
 local plain = require("lib.terrain.plain")
 
 describe("landscape.runs", function()
@@ -20,16 +21,34 @@ describe("landscape.middle", function()
   end)
 end)
 
+describe("landscape.overlay", function()
+  it("shows the ground where there is no water", function()
+    local rows = landscape.overlay({ "a4b2", "a6", "b6" }, { "z1u2z3", "z6", "u6" })
+    assert.are.same({ "a1u2a1b2", "a6", "u6" }, rows)
+  end)
+end)
+
 describe("the terrain modules", function()
-  it("cover the whole map with known tiles", function()
-    assert.are.equal(2 * plain.half, #plain.rows)
-    for number, row in ipairs(plain.rows) do
+  local function check(terrain, legend)
+    assert.are.equal(2 * terrain.half, #terrain.rows)
+    for number, row in ipairs(terrain.rows) do
       local width = 0
       for _, run in ipairs(landscape.runs(row)) do
-        assert.is_string(plain.legend[run.letter])
+        assert.is_string(legend[run.letter])
         width = width + run.count
       end
-      assert.are.equal(2 * plain.half, width, "row " .. number)
+      assert.are.equal(2 * terrain.half, width, "row " .. number)
+    end
+  end
+
+  it("cover the whole map with known tiles", function()
+    check(plain, plain.legend)
+    check(pass, { u = pass.legend.u, z = "the ground below" })
+  end)
+
+  it("use other letters for water than for the ground", function()
+    for letter in pairs(pass.legend) do
+      assert.is_nil(plain.legend[letter])
     end
   end)
 end)

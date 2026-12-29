@@ -1,13 +1,19 @@
 -- luacheck: read globals script game helpers log
 -- Writes the terrain of a map made in the editor as a module for lib/terrain/.
--- Load the map with this mod and `--test-arg NAME[:SHIFT][:plants]`; the result is
--- script-output/NAME.lua. SHIFT moves the trees east by that many tiles.
--- With "plants" the ground is left out, for a map that shares that of another.
+-- Load the map with this mod and `--test-arg "NAME [OPTION=VALUE]..."`; the
+-- result is script-output/NAME.lua. Options:
+--   x, y   move everything by that many tiles. Cliffs need multiples of 4.
+--   cliffs move only the cliffs south by that many more tiles, in multiples of 4.
+--   half   half of the size to write, around the middle. The map's by default.
+--   ground "none" leaves it out, "water" writes only water, for a map that lies
+--          on the ground of another.
 -- See "地形の作り方" in doc/design.ja.md.
 
 -- Water in smaller patches is a leftover: tiles under a fish cannot be painted.
 local SMALLEST_LAKE = 20
-local LETTERS = "abcdefghijklmnopqrstuvwxyz"
+local LETTERS = "abcdefghijklmnopqrst"
+-- Must differ from those of the ground below.
+local WATER_LETTERS = "uvwxy"
 
 local function is_water(name)
   return name:find("water", 1, true) ~= nil
@@ -75,22 +81,35 @@ local function fill_leftovers(tiles, half)
   return #fills
 end
 
-local function write_tiles(lines, tiles, half)
+-- The same letter in every module that lies on another ground.
+local KEEP = "z"
+
+local function write_tiles(lines, tiles, options)
+  local half = options.half
+  local letters = options.ground == "water" and WATER_LETTERS or LETTERS
   local letter_of, legend = {}, {}
   local rows = {}
+  local function letter_at(x, y)
+    local name = tiles[y - options.y] and tiles[y - options.y][x - options.x]
+    if options.ground == "water" and not (name and is_water(name)) then
+      return KEEP
+    end
+    assert(name, "the map does not reach that far")
+    if not letter_of[name] then
+      local letter = letters:sub(#legend + 1, #legend + 1)
+      letter_of[name] = letter
+      legend[#legend + 1] = ('    %s = "%s",'):format(letter, name)
+    end
+    return letter_of[name]
+  end
   for y = -half, half - 1 do
     local row, x = {}, -half
     while x < half do
-      local name, start = tiles[y][x], x
-      while x < half and tiles[y][x] == name do
+      local letter, start = letter_at(x, y), x
+      while x < half and letter_at(x, y) == letter do
         x = x + 1
       end
-      if not letter_of[name] then
-        local letter = LETTERS:sub(#legend + 1, #legend + 1)
-        letter_of[name] = letter
-        legend[#legend + 1] = ('    %s = "%s",'):format(letter, name)
-      end
-      row[#row + 1] = letter_of[name] .. (x - start)
+      row[#row + 1] = letter .. (x - start)
     end
     rows[#rows + 1] = ('    "%s",'):format(table.concat(row))
   end
@@ -98,16 +117,20 @@ local function write_tiles(lines, tiles, half)
   lines[#lines + 1] = "  rows = {\n" .. table.concat(rows, "\n") .. "\n  },"
 end
 
-local function write_entities(lines, surface, shift)
+local function write_entities(lines, surface, options)
   local cliffs, others = {}, {}
   for _, entity in ipairs(surface.find_entities_filtered({ type = { "tree", "cliff", "simple-entity" } })) do
-    local x, y = entity.position.x, entity.position.y
+    local x, y = entity.position.x + options.x, entity.position.y + options.y
     if entity.type == "cliff" then
-      cliffs[#cliffs + 1] = ('    { "%s", %g, %g, "%s" },'):format(entity.name, x, y, entity.cliff_orientation)
-    else
-      others[entity.name] = others[entity.name] or {}
-      local moved = entity.type == "tree" and x + shift or x
-      table.insert(others[entity.name], ("%.1f,%.1f"):format(moved, y))
+      y = y + options.cliffs
+    end
+    if math.max(math.abs(x), math.abs(y)) < options.half then
+      if entity.type == "cliff" then
+        cliffs[#cliffs + 1] = ('    { "%s", %g, %g, "%s" },'):format(entity.name, x, y, entity.cliff_orientation)
+      else
+        others[entity.name] = others[entity.name] or {}
+        table.insert(others[entity.name], ("%.1f,%.1f"):format(x, y))
+      end
     end
   end
   lines[#lines + 1] = "  cliffs = {\n" .. table.concat(cliffs, "\n") .. "\n  },"
@@ -122,10 +145,18 @@ local function write_entities(lines, surface, shift)
   lines[#lines + 1] = "  },"
 end
 
+local function read_options(argument, half)
+  local options = { x = 0, y = 0, half = half, ground = "all", cliffs = 0 }
+  for key, value in argument:gmatch("(%a+)=(%S+)") do
+    options[key] = tonumber(value) or value
+  end
+  return options
+end
+
 script.on_nth_tick(1, function()
-  local name, shift, only = script.test_arg:match("^([%w_-]+):?(-?%d*):?(%a*)$")
   local surface = game.surfaces[1]
   local half = surface.map_gen_settings.width / 2
+  local options = read_options(script.test_arg, half)
   local tiles = read_tiles(surface, half)
   local filled = fill_leftovers(tiles, half)
   local lines = {
@@ -133,14 +164,14 @@ script.on_nth_tick(1, function()
     "-- luacheck: no max line length",
     "-- stylua: ignore",
     "return {",
-    ("  half = %d,"):format(half),
+    ("  half = %d,"):format(options.half),
   }
-  if only ~= "plants" then
-    write_tiles(lines, tiles, half)
+  if options.ground ~= "none" then
+    write_tiles(lines, tiles, options)
   end
-  write_entities(lines, surface, tonumber(shift) or 0)
+  write_entities(lines, surface, options)
   lines[#lines + 1] = "}\n"
-  helpers.write_file(name .. ".lua", table.concat(lines, "\n"))
-  log("filled " .. filled .. " water tiles; decoratives: " .. #surface.find_decoratives_filtered({}))
+  helpers.write_file(script.test_arg:match("^%S+") .. ".lua", table.concat(lines, "\n"))
+  log("filled " .. filled .. " water tiles")
   script.finish_test(true)
 end)

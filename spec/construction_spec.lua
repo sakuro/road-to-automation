@@ -25,7 +25,7 @@ describe("construction.plan", function()
   end)
 
   it("lays the ground first and lets grass grow last", function()
-    local parts = construction.plan(landscape.meadow(64))
+    local parts = construction.plan(landscape.middle(plain, 64))
     assert.are.equal("tiles", parts[1].kind)
     assert.are.equal("build", parts[33].kind)
     assert.are.equal("decoratives", parts[#parts].kind)

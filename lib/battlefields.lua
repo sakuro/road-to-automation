@@ -4,15 +4,15 @@ local battlefields = {}
 
 local forest = require("lib.terrain.direction")
 local landscape = require("lib.landscape")
+local pass = require("lib.terrain.chokepoint")
 local plain = require("lib.terrain.plain")
 
 ---@class Battlefield
 ---@field half integer half of the map's width and height
 ---@field arrival MapPosition where players appear
 ---@field supplies ItemStackDefinition[] what a player is given
----@field attackers MapPosition[] the nests that attack
+---@field attackers { from: MapPosition, target: MapPosition }[] nests, and the part of the factory each heads for
 ---@field wave integer how many enemies come from each of them
----@field target MapPosition the part of the factory they head for
 ---@field pollution fun(x: number, y: number): number the level in the chunk around a position
 ---@field terrain table the ground, in the form of the modules in lib/terrain/
 ---@field build fun(surface: LuaSurface) places everything else
@@ -74,29 +74,40 @@ local function build_walls(surface)
   nest(surface, WALLS_NEST)
 end
 
--- A lake in the north and cliffs in the south leave a gap of eight tiles.
+-- A lake in the north and cliffs in the south leave a gap. The factory has two
+-- halves, too far apart for turrets beside one to cover the other, while all
+-- enemies come through the gap.
 local CHOKEPOINT_NESTS = { { 48, -40 }, { 48, 40 } }
 local function build_chokepoint(surface)
-  local water = {}
-  for y = -64, -5 do
-    -- The shore away from the gap is uneven.
-    local bulge = y < -8 and math.floor(3 * math.sin(y / 5) + 3) or 0
-    for x = 10 - bulge, 17 + bulge do
-      water[#water + 1] = { name = "water", position = { x, y } }
-    end
-  end
-  surface.set_tiles(water)
-  for y = 6, 62, 4 do
+  machines(surface, { -34, -30, -26 }, { -28, -24, 24, 28 })
+  for y = -21, 20 do
     surface.create_entity({
-      name = "cliff",
-      position = { 14, y + 0.5 },
-      cliff_orientation = y == 6 and "none-to-south" or "north-to-south",
+      name = "transport-belt",
+      position = { -29.5, y + 0.5 },
+      direction = defines.direction.south,
+      force = "player",
     })
   end
-  machines(surface, { -34, -30, -26 }, { -6, -2, 2, 6 })
   for _, position in ipairs(CHOKEPOINT_NESTS) do
     nest(surface, position)
   end
+end
+
+local function lake_and_cliffs()
+  local ground = landscape.middle(plain, pass.half)
+  local legend = {}
+  for _, part in ipairs({ ground.legend, pass.legend }) do
+    for letter, tile in pairs(part) do
+      legend[letter] = tile
+    end
+  end
+  return {
+    half = pass.half,
+    legend = legend,
+    rows = landscape.overlay(ground.rows, pass.rows),
+    cliffs = pass.cliffs,
+    plants = pass.plants,
+  }
 end
 
 --- The maps by the name of the goal that shows them.
@@ -109,9 +120,8 @@ battlefields.BY_NAME = {
       { name = "gun-turret", count = 2 },
       { name = "firearm-magazine", count = 20 },
     },
-    attackers = { DIRECTION_FAR },
+    attackers = { { from = DIRECTION_FAR, target = { 8, 0 } } },
     wave = 25,
-    target = { 8, 0 },
     -- The forest keeps it from the nest behind.
     pollution = function(x, y)
       if x < -96 then
@@ -136,9 +146,8 @@ battlefields.BY_NAME = {
       { name = "firearm-magazine", count = 20 },
       { name = "stone-wall", count = 45 },
     },
-    attackers = { WALLS_NEST },
+    attackers = { { from = WALLS_NEST, target = { -10, 0 } } },
     wave = 45,
-    target = { -10, 0 },
     pollution = spread({ -10, 0 }, 60, 15),
     terrain = landscape.middle(plain, 64),
     build = build_walls,
@@ -151,11 +160,13 @@ battlefields.BY_NAME = {
       { name = "firearm-magazine", count = 40 },
       { name = "stone-wall", count = 8 },
     },
-    attackers = CHOKEPOINT_NESTS,
-    wave = 45,
-    target = { -30, 0 },
+    attackers = {
+      { from = CHOKEPOINT_NESTS[1], target = { -30, -26 } },
+      { from = CHOKEPOINT_NESTS[2], target = { -30, 26 } },
+    },
+    wave = 35,
     pollution = spread({ -30, 0 }, 70, 15),
-    terrain = landscape.meadow(64),
+    terrain = lake_and_cliffs(),
     build = build_chokepoint,
   },
 }
