@@ -620,6 +620,9 @@ local function hint_words(chapter, key)
 end
 
 local function reason_word(key)
+  if key == "turrets" then
+    return { "road-to-automation.raid-start" }
+  end
   return STATUS_WORDS[key] and { STATUS_WORDS[key] } or nil
 end
 
