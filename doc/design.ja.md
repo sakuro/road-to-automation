@@ -654,6 +654,35 @@ Altの単押し（Altモードの切り替え）と混同しやすいため、Al
 
 鉱床の量も、スクリプトではなくマップで決める。
 
+### 保存した後の整理
+
+エディタで保存したままの `blueprint.zip` には、次の余計な物が入る。マップを編集したら、リポジトリに入れる前に取り除く。
+
+- 編集した人の建設計画ライブラリ。マップの半分以上を占めていた（130KBが46KBになった）。
+- 保存した時の環境にある、すべてのアイテムやテクノロジーの名前。開いた環境にない名前があると「移行されたコンテンツ」の窓が出る。Space Ageは `satellite` と `mining-productivity-4` を取り除くので、拡張なしで保存したマップからこの2つを外しておく。Space Ageありで保存すると、逆に拡張なしの環境で約2,000の名前が余る。
+
+手順は次のとおり（2.1.28で確認）。普段の環境に触れないように、設定、MOD、保存先は一時フォルダに置き、`-c` と `--mod-directory` で指定する。
+
+1. 一時フォルダのMODを、拡張をすべて無効にした `base` と、次の `data-final-fixes.lua` だけを持つMODにする。名前がマップと遊んだ人のセーブに残るので、このMOD自身と同じ `road-to-automation` にする。
+2. `--start-server-load-scenario` で `blueprint.zip` を開き、シナリオの `control.lua` から `game.server_save()` で保存する。プレイヤーがいない状態になり、建設計画も外れる。
+3. `--map2scenario` でシナリオに戻し、できた `blueprint.zip` を使う。
+
+```lua
+data.raw.item.satellite = nil
+data.raw.recipe.satellite = nil
+data.raw.technology["mining-productivity-4"] = nil
+for _, technology in pairs(data.raw.technology) do
+  local effects = technology.effects or {}
+  for i = #effects, 1, -1 do
+    if effects[i].recipe == "satellite" then table.remove(effects, i) end
+  end
+  local trigger = technology.research_trigger
+  if trigger and trigger.item == "satellite" then trigger.item = "iron-plate" end
+end
+```
+
+外した2つは、拡張なしで始めた時に本体から足される。修了画面でテクノロジーを戻すと `mining-productivity-4` を選べ、ロケットサイロを研究すると `satellite` を作れることを確認した。
+
 ## 石油編（案）
 
 物流サイエンスパックまで生産できる工場を最初から用意し、研究も物流サイエンスパックで研究できる範囲まで済ませておく。流体とパイプ、原油の採掘と精製、プラスチックと硫黄、化学サイエンスパック、電気エンジンユニットを扱う。最後の課題では、タンクの量に応じてポンプを動かし、分解のバランスを制御させる。
