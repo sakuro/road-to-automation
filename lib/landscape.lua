@@ -108,8 +108,7 @@ function landscape.lay(surface, terrain, first, last)
       end
     end
   end
-  -- Unchanged: correcting the edges would change the shape of the shore.
-  surface.set_tiles(tiles, false)
+  surface.set_tiles(tiles)
 end
 
 --- Places the trees and rocks of some lines.
