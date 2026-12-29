@@ -4,8 +4,6 @@
 
 A tutorial for players new to Factorio. Start by making iron plates by hand, and finish by designing your own automated production line for science packs. After that, you are ready for freeplay.
 
-**This mod is in development. The description below is the plan, not the current state.**
-
 ## Before you start
 
 This tutorial teaches the base game. The official expansions (Elevated Rails, Quality, Recycler, and Space Age) can stay on, but it does not run together with other mods. If you use any, turn them off first:
@@ -18,23 +16,25 @@ To go back, open **Mods** again, enable what you turned off, and disable Road to
 
 Disable it before you play freeplay or another scenario, where it adds nothing. Steam achievements can be unlocked only while every mod other than the official expansions is disabled.
 
+To start the tutorial, choose **First Factory** under **Road to Automation** when you start a new game.
+
 ## What you will learn
 
-1. **By hand**: mining, smelting, and moving items quickly
+1. **By hand**: mine, smelt, and set up your first drills and furnaces
 2. **Hands off**: belts and inserters that keep furnaces running
-3. **Power**: steam engines and your first lab
-4. **Automation science packs**: assembling machines, and looking things up in Factoriopedia
-5. **Troubleshooting**: finding out why a line has stopped or runs slowly
-6. **Logistic science packs**: designing a line of your own
-7. **Defense** (optional): pollution, turrets, and ammunition
+3. **Electricity**: steam power, and inserters that need no fuel
+4. **Research**: a lab and automation science packs
+5. **Assembling machines**: science packs that make themselves
+6. **Growing the factory**: electric drills, and a boiler that refuels itself
+7. **Troubleshooting**: four exercises on lines that have stopped or run slowly
+8. **Logistic science packs**: design a line of your own
+9. **Defense** (optional): turrets, ammunition, and an attack that you start yourself
 
-Enemies do not attack before the optional last chapter, and you can start from any chapter.
-
-A second scenario about oil processing is planned.
+A window shows one goal at a time and how to reach it. No enemies attack before the optional last chapter.
 
 ## What it leaves out
 
-The first scenario does not cover trains, circuits, modules, or robots, and gives no ready-made layouts or ideal ratios. Working those out is part of the game.
+The tutorial does not cover trains, circuits, modules, or robots, and gives no ready-made layouts or ideal ratios. Working those out is part of the game.
 
 ## Known issues
 
