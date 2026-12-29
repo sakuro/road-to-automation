@@ -258,7 +258,7 @@ end
 
 ---@class DefenceObservation
 ---@field turrets integer turrets that stand
----@field loaded integer those of them that hold ammunition
+---@field loaded integer those of them that hold enough ammunition
 ---@field enemies integer enemies of a whole attack
 ---@field defeated integer how many of them are dead
 
@@ -277,7 +277,7 @@ function defence.observe()
   local surface = find_surface()
   for _, turret in ipairs(surface and surface.find_entities_filtered({ name = "gun-turret" }) or {}) do
     observed.turrets = observed.turrets + 1
-    if not turret.get_inventory(AMMO).is_empty() then
+    if turret.get_inventory(AMMO).get_item_count() >= chapter9.MAGAZINE_GOAL then
       observed.loaded = observed.loaded + 1
     end
   end

@@ -148,8 +148,7 @@ battlefields.BY_NAME = {
     arrival = { -18, 10 },
     supplies = {
       { name = "gun-turret", count = 4 },
-      -- Halved again and again, this leaves at least ten for each turret.
-      { name = "firearm-magazine", count = 80 },
+      { name = "firearm-magazine", count = 40 },
       { name = "stone-wall", count = 8 },
     },
     attackers = CHOKEPOINT_NESTS,

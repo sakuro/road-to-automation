@@ -19,6 +19,10 @@ chapter9.KEY = "chapter9"
 --- The technology that the first goal asks for.
 chapter9.RESEARCH = "gun-turret"
 
+--- Magazines that every turret needs before the attack. Players get just as many,
+--- so they have to share them out evenly.
+chapter9.MAGAZINE_GOAL = 10
+
 --- Ticks after which an attack ends, in case an enemy strays and never arrives.
 chapter9.TIME_LIMIT = 2 * 60 * 60
 
@@ -64,10 +68,10 @@ function chapter9.advance(step, observed)
   return reached
 end
 
---- Tells whether the attack can be started: no turret was left without
+--- Tells whether the attack can be started: no turret was left without enough
 --- ammunition, which is easily forgotten.
 ---@param turrets integer turrets that stand
----@param loaded integer those of them that hold ammunition
+---@param loaded integer those of them that hold enough ammunition
 ---@return boolean
 function chapter9.is_ready(turrets, loaded)
   return turrets > 0 and loaded == turrets
