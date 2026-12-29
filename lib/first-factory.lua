@@ -675,6 +675,15 @@ local function raid_choice(position, key, observed)
   return chapter9.is_ready(observed) and "ready" or "unready"
 end
 
+-- What follows the chapter's name in the title. The page after the last goal is
+-- not a goal, so it has no number.
+local function title_part(step, last)
+  if step > last then
+    return { "road-to-automation.summary" }
+  end
+  return { "road-to-automation.step-count", step, last }
+end
+
 local function render(player, observed)
   local position, chapter, step, key = shown_goal(player)
   local last = CHAPTERS[chapter].DONE - 1
@@ -686,7 +695,7 @@ local function render(player, observed)
   end
 
   goal_panel.show(player, {
-    title = { prefix .. "title", math.min(step, last), last },
+    title = { prefix .. "title", title_part(step, last) },
     goal = goal,
     reason = { prefix .. "reason-" .. key, reason_word(key) },
     how = { prefix .. "how-" .. (key == "raid" and storage.raid_failed and "retry" or key), hint_words(chapter, key) },
