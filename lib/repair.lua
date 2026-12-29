@@ -33,14 +33,7 @@ local function place_exercise(surface)
     end
   end
   if exercise.power_everywhere then
-    local source = surface.create_entity({
-      name = "electric-energy-interface",
-      position = { HALF - 3, 3 - HALF },
-      force = "player",
-    })
-    source.minable_flag = false
-    source.destructible = false
-    source.operable = false
+    away.place_power(surface, { HALF - 3, 3 - HALF })
   end
   exercise.build(surface)
 end

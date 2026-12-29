@@ -39,6 +39,9 @@ local function place_exercise(surface)
   local field = current_field()
   away.clear(surface, field.half)
   field.build(surface)
+  -- Without power, the machines would flash a warning. In the northwest, where
+  -- no enemies pass.
+  away.place_power(surface, { 3 - field.half, 3 - field.half })
   hold_pollution(surface)
   -- The nests and the terrain are what the player has to read.
   game.forces.player.chart(surface, { { -field.half, -field.half }, { field.half - 1, field.half - 1 } })

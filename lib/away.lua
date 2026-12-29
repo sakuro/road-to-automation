@@ -41,6 +41,17 @@ function away.clear(surface, half)
   surface.set_tiles(tiles)
 end
 
+--- Places a source of electricity that players cannot change. It feeds the
+--- global network of a surface.
+---@param surface LuaSurface
+---@param position MapPosition
+function away.place_power(surface, position)
+  local source = surface.create_entity({ name = "electric-energy-interface", position = position, force = "player" })
+  source.minable_flag = false
+  source.destructible = false
+  source.operable = false
+end
+
 --- Finds a free spot for a player.
 ---@param surface LuaSurface
 ---@param position MapPosition
