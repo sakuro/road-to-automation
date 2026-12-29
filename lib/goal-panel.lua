@@ -108,6 +108,7 @@ function goal_panel.show(player, content)
     frame = nil
   end
   frame = frame or create(player)
+  frame.visible = true
   -- Set here rather than on creation, so that a window kept in a save follows.
   -- The parts need it too: they would shrink to the wrapped text, not fill the body.
   frame.body.style.width = WIDTH
@@ -131,6 +132,15 @@ function goal_panel.show(player, content)
   exercise[TRAVEL].visible = content.travel ~= nil
   exercise[TRAVEL].caption = content.travel and { "road-to-automation.repair-" .. content.travel } or ""
   exercise[RESET].visible = content.has_reset
+end
+
+--- Hides the window of one player until it is shown again.
+---@param player LuaPlayer
+function goal_panel.hide(player)
+  local frame = player.gui.screen[NAME]
+  if frame then
+    frame.visible = false
+  end
 end
 
 --- Tells which way a clicked element browses the goals.

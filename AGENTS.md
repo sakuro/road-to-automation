@@ -82,7 +82,7 @@ Road to Automation is a tutorial for new players, shipped as a scenario mod. Its
 
 ## Target
 
-Factorio 2.1, base game only. The expansions are declared incompatible in `info.json`, and the scenario refuses to start, naming the mods to disable, when any other mod is active. Do not use expansion prototypes or features.
+Factorio 2.1, base game only. The official expansions may be active, but the tutorial must play the same with and without them: do not use or mention their prototypes or features. The scenario refuses to run, saying which mods to keep, while any other mod is active.
 
 ## Scenario layout
 
@@ -90,7 +90,7 @@ Factorio 2.1, base game only. The expansions are declared incompatible in `info.
 - `scenarios/<name>/locale/` holds only the scenario's name and description, for the same reason. All other text goes in the mod's `locale/`.
 - The mod's own `control.lua` also runs in ordinary freeplay. Keep tutorial logic out of it, or leave the file out.
 - Scenarios cannot define prototypes. Custom inputs and the like go in `prototypes/`.
-- `scenarios/<name>/blueprint.zip` is the map. It is made by hand in the map editor; do not generate or edit it. Resource amounts are set by script at the start, from values kept in `lib/`, so change those instead of the map.
+- `scenarios/<name>/blueprint.zip` is the map. It is made by hand in the map editor; do not generate or edit it.
 
 `.gitattributes` excludes every file from the archive unless listed. The scenario files need the lines given in `doc/design.md` ("雛形に加える変更"). After adding a new kind of file, commit, run `mise run build`, and check `unzip -l dist/*.zip`.
 

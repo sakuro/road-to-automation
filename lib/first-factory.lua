@@ -15,7 +15,9 @@ local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
 local raid = require("lib.raid")
 local rate = require("lib.rate")
+local refusal = require("lib.refusal")
 local repair = require("lib.repair")
+local research = require("lib.research")
 local sample = require("lib.sample")
 local starting_items = require("lib.starting-items")
 
@@ -600,9 +602,9 @@ local function hint_words(chapter, key)
   elseif key == "pace" then
     return { "gui-production.production" }, { "gui-side-menu.production-statistics" }
   elseif CHAPTERS[chapter] == finish then
-    return { "gui-menu.new-game" }, { "gui-map-generator.no-enemies-mode-checkbox" }, {
-      "gui-map-generator.peaceful-mode-checkbox",
-    }, { "gui-menu.mods" }
+    return { "gui-map-generator.no-enemies-mode-checkbox" }, { "gui-map-generator.peaceful-mode-checkbox" }, {
+      "gui-menu.mods",
+    }
   elseif chapter == 8 and key == "done" then
     return { "gui-side-menu.production-statistics" }
   elseif key == "shortage" then
@@ -707,29 +709,29 @@ local function render(player, observed)
   end
 end
 
--- What the chapters so far use: technologies that unlock by themselves, and the
--- first research to choose.
-local USED_TECHNOLOGIES = {
-  ["steam-power"] = true,
-  electronics = true,
-  ["automation-science-pack"] = true,
-  [chapter4.RESEARCH] = true,
-}
-
--- Hides the other technologies from the start, since players can open the
+-- Hides the technologies that are not needed yet, since players can open the
 -- research screen at any time. The names are kept, so that a later chapter can
 -- offer them again.
+local function hide_research(force)
+  local chapter = storage.chapter
+  for name, technology in pairs(force.technologies) do
+    if
+      technology.enabled
+      and not technology.researched
+      and research.is_hidden(name, chapter, reached_step(chapter))
+    then
+      technology.enabled = false
+      storage.hidden_research[#storage.hidden_research + 1] = name
+    end
+  end
+end
+
 local function limit_research(force)
   if storage.hidden_research then
     return
   end
   storage.hidden_research = {}
-  for name, technology in pairs(force.technologies) do
-    if technology.enabled and not technology.researched and not USED_TECHNOLOGIES[name] then
-      technology.enabled = false
-      storage.hidden_research[#storage.hidden_research + 1] = name
-    end
-  end
+  hide_research(force)
   local current = force.current_research
   if current and current.name ~= chapter4.RESEARCH then
     force.research_queue = {}
@@ -739,7 +741,11 @@ end
 -- For players who go on in the same factory after the main scenario.
 local function offer_all_research(force)
   for _, name in ipairs(storage.hidden_research) do
-    force.technologies[name].enabled = true
+    -- Technologies come and go with the expansions, which can change in a save.
+    local technology = force.technologies[name]
+    if technology then
+      technology.enabled = true
+    end
   end
   storage.hidden_research = {}
 end
@@ -840,12 +846,26 @@ local function show_on_next_tick()
 end
 
 script.on_load(function()
-  if storage.window_pending then
+  if refusal.is_needed() then
+    refusal.take_over()
+  elseif storage.window_pending then
     show_on_next_tick()
   end
 end)
 
+script.on_configuration_changed(function()
+  refusal.withdraw()
+  -- An expansion that was just enabled brings technologies that are not hidden.
+  if storage.hidden_research then
+    hide_research(game.forces.player)
+  end
+end)
+
 script.on_init(function()
+  if refusal.is_needed() then
+    refusal.start()
+    return
+  end
   storage.hand_mined = 0
   storage.chapter = 1
   storage.viewed = {}
