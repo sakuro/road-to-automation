@@ -82,7 +82,7 @@ Road to Automation is a tutorial for new players, shipped as a scenario mod. Its
 
 ## Target
 
-Factorio 2.1, base game only. The expansions are declared incompatible in `info.json`, and the scenario refuses to run, saying which mods to keep, while any other mod is active. Do not use expansion prototypes or features.
+Factorio 2.1, base game only. The official expansions may be active, but the tutorial must play the same with and without them: do not use or mention their prototypes or features. The scenario refuses to run, saying which mods to keep, while any other mod is active.
 
 ## Scenario layout
 
