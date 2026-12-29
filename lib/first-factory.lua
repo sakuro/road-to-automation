@@ -425,6 +425,7 @@ local function observe()
     alt_mode = exercise.alt_mode,
     clean_packs = exercise.clean_packs,
     delivered_packs = exercise.delivered_packs,
+    made_packs = exercise.made_packs,
     powered_drills = exercise.powered_drills,
     power_steady = exercise.power_steady,
     pack_rate = exercise.pack_rate,
