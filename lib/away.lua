@@ -5,15 +5,16 @@ local away = {}
 --- Creates an empty grass surface.
 ---@param name string
 ---@param half integer half of its width and height, a multiple of 32
+---@param decorated boolean lets grass and pebbles grow where the ground suits them
 ---@return LuaSurface
-function away.create_surface(name, half)
+function away.create_surface(name, half, decorated)
   local surface = game.create_surface(name, {
-    default_enable_all_autoplace_controls = false,
+    default_enable_all_autoplace_controls = decorated,
     width = 2 * half,
     height = 2 * half,
     autoplace_settings = {
       entity = { treat_missing_as_default = false },
-      decorative = { treat_missing_as_default = false },
+      decorative = { treat_missing_as_default = decorated },
     },
     cliff_settings = { cliff_elevation_0 = 0, cliff_elevation_interval = 0, richness = 0 },
   })

@@ -1,0 +1,8 @@
+{
+  "name": "read_terrain",
+  "version": "0.0.1",
+  "title": "Read terrain",
+  "author": "sakuro",
+  "factorio_version": "2.1",
+  "dependencies": ["base"]
+}

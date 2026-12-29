@@ -2,6 +2,9 @@
 -- enemies come from.
 local battlefields = {}
 
+local direction_terrain = require("lib.terrain.direction")
+local landscape = require("lib.landscape")
+
 ---@class Battlefield
 ---@field half integer half of the map's width and height
 ---@field arrival MapPosition where players appear
@@ -36,18 +39,6 @@ local function nest(surface, position)
   end
 end
 
-local function forest(surface, left, right, half_height)
-  for x = left, right, 2 do
-    for y = -half_height, half_height, 2 do
-      -- Irregular, so that it looks grown rather than planted.
-      local position = { x + math.random(), y + math.random() }
-      if math.random() < 0.9 and surface.can_place_entity({ name = "tree-01", position = position }) then
-        surface.create_entity({ name = math.random() < 0.5 and "tree-01" or "tree-02", position = position })
-      end
-    end
-  end
-end
-
 -- Falls by the same amount per chunk in every direction from the factory.
 local function spread(center, peak, drop)
   return function(x, y)
@@ -61,6 +52,7 @@ end
 local DIRECTION_FAR = { 108, 0 }
 local around_long_factory = spread({ -16, 0 }, 70, 12)
 local function build_direction(surface)
+  landscape.place(surface, direction_terrain)
   machines(surface, { -42, -38 }, { -4, 0, 4 })
   machines(surface, { 6, 10 }, { -4, 0, 4 })
   for x = -36, 3 do
@@ -71,7 +63,6 @@ local function build_direction(surface)
       force = "player",
     })
   end
-  forest(surface, -94, -52, 90)
   nest(surface, { -108, 0 })
   nest(surface, DIRECTION_FAR)
 end

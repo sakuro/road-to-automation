@@ -60,7 +60,7 @@ function repair.go(player)
   end
   local surface = find_surface()
   if not surface then
-    surface = away.create_surface(SURFACE, HALF)
+    surface = away.create_surface(SURFACE, HALF, false)
     place_exercise(surface)
   end
   away.go(player, surface, ARRIVAL, exercises.BY_NAME[repair.current()].supplies)
