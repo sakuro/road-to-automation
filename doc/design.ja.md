@@ -686,7 +686,7 @@ scenarios/first-factory/
   image.png                   シナリオの選択画面に出る絵
   locale/{en,ja}/             シナリオの名前と説明だけ
 spec/                         lib/ の純粋な計算の単体テスト
-doc/design.md                 このファイル
+doc/design.ja.md                 このファイル
 ```
 
 ### シナリオとmodの分担
