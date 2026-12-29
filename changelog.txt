@@ -1,4 +1,8 @@
 ---------------------------------------------------------------------------------------------------
+Version: Unreleased
+  Changes:
+    - Replaced the attack of the optional chapter 9 with three exercises: where enemies come from, walls, and terrain
+---------------------------------------------------------------------------------------------------
 Version: 0.5.0
 Date: 2026-12-29
   Features:

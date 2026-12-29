@@ -28,9 +28,9 @@ To start the tutorial, choose **First Factory** under **Road to Automation** whe
 6. **Growing the factory**: electric drills, and coal delivered to the boiler automatically
 7. **Troubleshooting**: four exercises on lines that have stopped or run slowly
 8. **Logistic science packs**: design a line of your own
-9. **Defense** (optional): turrets, ammunition, and an attack that you start yourself
+9. **Defense** (optional): three exercises on where enemies come from, walls, and terrain
 
-A window shows one goal at a time and how to reach it. No enemies attack before the optional last chapter.
+A window shows one goal at a time and how to reach it. Enemies attack only in the exercises of the optional last chapter, when you start it.
 
 ## What it leaves out
 

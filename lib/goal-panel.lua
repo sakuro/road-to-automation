@@ -18,7 +18,7 @@ local WIDTH = 480
 ---@field travel "go"|"home"|nil offers to go to the exercises or back
 ---@field has_next_exercise boolean offers to go on to the next exercise
 ---@field has_reset boolean offers to put the exercise back to the start
----@field raid "ready"|"unready"|nil offers to start the raid, greyed out until it can
+---@field raid "ready"|"unready"|nil offers to start the raid, greyed out until every turret is loaded
 local NEXT = NAME .. "-next"
 local NEXT_CHAPTER = NAME .. "-next-chapter"
 local SAMPLE = NAME .. "-sample"
