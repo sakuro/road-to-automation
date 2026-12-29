@@ -36,6 +36,10 @@ A second scenario about oil processing is planned.
 
 The first scenario does not cover trains, circuits, modules, or robots, and gives no ready-made layouts or ideal ratios. Working those out is part of the game.
 
+## Known issues
+
+- With Space Age active, a "Migrated content" window lists `satellite` and `mining-productivity-4` as removed when you start the tutorial. Space Age removes both from the base game, and the tutorial uses neither. Confirm the window and go on.
+
 ## Languages
 
 English and Japanese
