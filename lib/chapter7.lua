@@ -6,6 +6,7 @@ local chapter7 = {}
 ---@field alt_mode boolean whether a player there sees the details of machines
 ---@field clean_packs integer packs made in a row without mixed materials
 ---@field delivered_packs integer packs that inserters put into a chest
+---@field made_packs integer packs made since the blocked line was placed
 ---@field powered_drills integer electric drills with enough power
 ---@field power_steady boolean whether all drills have had enough power for a while
 ---@field pack_rate integer packs made in the last minute
@@ -18,6 +19,13 @@ chapter7.PACK_GOAL = 5
 
 --- Packs that have to arrive in the chest of the blocked line.
 chapter7.DELIVERY_GOAL = 10
+
+--- Packs that the machine of the blocked line has to make.
+---
+--- The packs on the belt are enough for the chest, so without this the goal
+--- would be met before the machine runs again. It does not replace the other
+--- goal: clearing the belt by hand lets the machine make about 30.
+chapter7.RESTART_GOAL = 3
 
 --- Electric drills that need enough power: all that the exercise places, so
 --- that removing some to save power does not count.
@@ -62,7 +70,7 @@ function chapter7.is_solved(name, observed)
   if name == "mixed" then
     return observed.clean_packs >= chapter7.PACK_GOAL
   elseif name == "blocked" then
-    return observed.delivered_packs >= chapter7.DELIVERY_GOAL
+    return observed.delivered_packs >= chapter7.DELIVERY_GOAL and observed.made_packs >= chapter7.RESTART_GOAL
   elseif name == "shortage" then
     return observed.power_steady
   end

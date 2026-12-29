@@ -15,6 +15,7 @@ local function state(changes)
     alt_mode = false,
     clean_packs = 0,
     delivered_packs = 0,
+    made_packs = 0,
     powered_drills = 0,
     power_steady = false,
     pack_rate = 0,
@@ -60,7 +61,7 @@ describe("chapter7.is_solved", function()
   it("looks at the goal of the named exercise only", function()
     local solved = {
       mixed = { clean_packs = chapter7.PACK_GOAL },
-      blocked = { delivered_packs = chapter7.DELIVERY_GOAL },
+      blocked = { delivered_packs = chapter7.DELIVERY_GOAL, made_packs = chapter7.RESTART_GOAL },
       shortage = { power_steady = true },
       slow = { pack_rate = chapter7.RATE_GOAL },
     }
@@ -69,6 +70,11 @@ describe("chapter7.is_solved", function()
         assert.are.equal(name == other, chapter7.is_solved(name, state(changes)))
       end
     end
+  end)
+
+  it("needs the blocked line to deliver and to run again", function()
+    assert.is_false(chapter7.is_solved("blocked", state({ delivered_packs = chapter7.DELIVERY_GOAL })))
+    assert.is_false(chapter7.is_solved("blocked", state({ made_packs = chapter7.RESTART_GOAL })))
   end)
 
   it("needs the power to last, not only to reach every drill", function()

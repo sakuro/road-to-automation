@@ -292,6 +292,7 @@ local function observe_repair()
     alt_mode = alt_mode,
     clean_packs = name == "mixed" and storage.repair_clean or 0,
     delivered_packs = name == "blocked" and seen.delivered or 0,
+    made_packs = name == "blocked" and storage.repair_total or 0,
     powered_drills = powered,
     power_steady = storage.repair_powered_since ~= nil and game.tick - storage.repair_powered_since >= 180,
     pack_rate = name == "slow" and pack_rate or 0,
@@ -546,7 +547,8 @@ local function counts(key, observed)
   elseif key == "mixed" then
     return { of(observed.clean_packs, chapter7.PACK_GOAL) }
   elseif key == "blocked" then
-    return { of(observed.delivered_packs, chapter7.DELIVERY_GOAL) }
+    local delivered, delivery_goal = of(observed.delivered_packs, chapter7.DELIVERY_GOAL)
+    return { delivered, delivery_goal, of(observed.made_packs, chapter7.RESTART_GOAL) }
   elseif key == "shortage" then
     return { of(observed.powered_drills, chapter7.POWERED_DRILL_GOAL) }
   elseif key == "slow" then
@@ -638,11 +640,16 @@ end
 -- The numbers of a solved exercise, whatever happened to its line since.
 local function full_counts(key)
   local goals = {
-    mixed = chapter7.PACK_GOAL,
-    blocked = chapter7.DELIVERY_GOAL,
-    shortage = chapter7.POWERED_DRILL_GOAL,
+    mixed = { chapter7.PACK_GOAL },
+    blocked = { chapter7.DELIVERY_GOAL, chapter7.RESTART_GOAL },
+    shortage = { chapter7.POWERED_DRILL_GOAL },
   }
-  return { goals[key], goals[key] }
+  local shown = {}
+  for _, goal in ipairs(goals[key]) do
+    shown[#shown + 1] = goal
+    shown[#shown + 1] = goal
+  end
+  return shown
 end
 
 -- Whether the shown goal is that of a solved exercise with another to follow.
