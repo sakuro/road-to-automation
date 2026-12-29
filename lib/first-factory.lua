@@ -838,9 +838,8 @@ local function update()
     -- A new goal takes over from whatever the player was reading.
     storage.viewed = {}
   end
-  -- Not on the first tick, so that the window follows the introduction instead
-  -- of appearing along with it.
-  if game.tick == 0 then
+  -- The window follows the introduction instead of appearing along with it.
+  if storage.window_pending then
     return
   end
   -- Missing from saves made before the sounds were added.
@@ -856,7 +855,9 @@ end
 -- nothing keeps running every tick.
 local function show_on_next_tick()
   script.on_event(defines.events.on_tick, function()
-    if game.tick == 0 then
+    -- This also runs on the tick the player is created in, before the
+    -- introduction pauses the game. A map need not start at tick 0.
+    if game.tick <= storage.window_pending then
       return
     end
     script.on_event(defines.events.on_tick, nil)
@@ -909,7 +910,7 @@ script.on_event(defines.events.on_player_created, function(event)
   else
     game.show_message_dialog({ text = introduction })
   end
-  storage.window_pending = true
+  storage.window_pending = event.tick
   show_on_next_tick()
 end)
 
