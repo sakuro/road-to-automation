@@ -10,10 +10,10 @@ local chapter6 = require("lib.chapter6")
 local chapter7 = require("lib.chapter7")
 local chapter8 = require("lib.chapter8")
 local chapter9 = require("lib.chapter9")
+local defence = require("lib.defence")
 local finish = require("lib.finish")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
-local raid = require("lib.raid")
 local rate = require("lib.rate")
 local refusal = require("lib.refusal")
 local repair = require("lib.repair")
@@ -366,6 +366,15 @@ local function observe_logistic(surface, force)
   }
 end
 
+local function is_anyone_at(place)
+  for _, player in pairs(game.players) do
+    if place.is_away(player) then
+      return true
+    end
+  end
+  return false
+end
+
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
@@ -375,6 +384,7 @@ local function observe()
   local gear_assemblers, pack_assemblers, assembled_packs = observe_assemblers(surface, force)
   local exercise = observe_repair()
   local logistic = observe_logistic(surface, force)
+  local battle = defence.observe()
   local function owned(name)
     return count_held(name) + surface.count_entities_filtered({ name = name, force = force })
   end
@@ -435,9 +445,13 @@ local function observe()
     logistic_packs = logistic.packs,
     logistic_rate = logistic.rate,
     turret_research = force.technologies[chapter9.RESEARCH].researched,
-    loaded_turrets = raid.count_loaded_turrets(surface, force),
-    raid_won = storage.raid_won == true,
-    defeated = raid.is_running() and chapter9.WAVE - raid.count_left() or storage.raid_won and chapter9.WAVE or 0,
+    defence_arrived = is_anyone_at(defence),
+    defence_exercise = defence.current(),
+    defence_solved = storage.defence_solved == true,
+    turrets = battle.turrets,
+    loaded_turrets = battle.loaded,
+    enemies = battle.enemies,
+    defeated = battle.defeated,
   }
   local counted = {}
   for _, drill in ipairs(surface.find_entities_filtered({ name = "burner-mining-drill", force = force })) do
@@ -480,6 +494,9 @@ local function reached_position()
   local chapter = storage.chapter
   return progress.position(chapter, reached_step(chapter))
 end
+
+-- The exercises of chapter 9.
+local DEFENCE_GOALS = { direction = true, walls = true, chokepoint = true }
 
 -- The numbers a goal counts, for the goals that count something.
 local function counts(key, observed)
@@ -561,10 +578,8 @@ local function counts(key, observed)
     return { of(observed.logistic_packs, 1) }
   elseif key == "pace" then
     return { of(observed.logistic_rate, chapter8.RATE_GOAL) }
-  elseif key == "turrets" then
-    return { of(observed.loaded_turrets, chapter9.TURRET_GOAL) }
-  elseif key == "raid" then
-    return { of(observed.defeated, chapter9.WAVE) }
+  elseif DEFENCE_GOALS[key] then
+    return { of(observed.defeated, observed.enemies) }
   end
   return {}
 end
@@ -578,7 +593,12 @@ local TABS = { "production", "logistics" }
 
 -- The goals whose hint names the button that starts a research. The game's own
 -- text can only be reached from here, not from our locale files.
-local STARTS_RESEARCH = { research = true, supply = true, ["next-research"] = true }
+local STARTS_RESEARCH = {
+  research = true,
+  supply = true,
+  ["next-research"] = true,
+  ["turret-research"] = true,
+}
 
 -- The status shown on the machines, so that the reason names it alike.
 local STATUS_WORDS = {
@@ -589,14 +609,12 @@ local STATUS_WORDS = {
 
 -- The words of the game or of our buttons that a hint refers to.
 local function hint_words(chapter, key)
-  if key == "turret-research" then
-    return { "gui-technology-preview.start-research" }, { "airborne-pollutant-name.pollution" }
-  elseif key == "raid" then
-    return { "road-to-automation.raid-start" }
+  if DEFENCE_GOALS[key] then
+    return { "road-to-automation.raid-start" }, { "airborne-pollutant-name.pollution" }
   elseif STARTS_RESEARCH[key] then
     -- The button changes to the second one while another research is running.
     return { "gui-technology-preview.start-research" }, { "gui-technology-preview.enqueue-research" }
-  elseif key == "visit" then
+  elseif key == "visit" or key == "defence-visit" then
     return { "road-to-automation.repair-go" }, { "road-to-automation.repair-home" }
   elseif key == "mixed" then
     return { "road-to-automation.repair-reset" }
@@ -620,9 +638,6 @@ local function hint_words(chapter, key)
 end
 
 local function reason_word(key)
-  if key == "turrets" then
-    return { "road-to-automation.raid-start" }
-  end
   return STATUS_WORDS[key] and { STATUS_WORDS[key] } or nil
 end
 
@@ -632,17 +647,35 @@ local function shown_goal(player)
   return position, chapter, step, CHAPTERS[chapter].STEPS[step] or "done"
 end
 
+-- The place of a chapter's exercises, or nil while it has none to go to.
+local function place_of(chapter)
+  if chapter == 7 then
+    return repair
+  elseif CHAPTERS[chapter] == chapter9 and reached_step(chapter) > 1 then
+    return defence
+  end
+  return nil
+end
+
+-- The place of exercises where a player is.
+local function away_place(player)
+  return repair.is_away(player) and repair or defence.is_away(player) and defence or nil
+end
+
 -- Which way the travel button leads. The way back is offered on every goal, so
 -- that reading earlier goals does not strand the player.
 local function travel_choice(player, chapter)
-  if repair.is_away(player) then
+  if away_place(player) then
     return "home"
   end
-  return chapter == 7 and storage.chapter == 7 and "go" or nil
+  return chapter == storage.chapter and place_of(chapter) and "go" or nil
 end
 
 -- The numbers of a solved exercise, whatever happened to its line since.
-local function full_counts(key)
+local function full_counts(key, observed)
+  if DEFENCE_GOALS[key] then
+    return { observed.enemies, observed.enemies }
+  end
   local goals = {
     mixed = { chapter7.PACK_GOAL },
     blocked = { chapter7.DELIVERY_GOAL, chapter7.RESTART_GOAL },
@@ -658,10 +691,19 @@ end
 
 -- Whether the shown goal is that of a solved exercise with another to follow.
 local function shows_solved(position, key)
-  return storage.repair_solved == true
-    and position == reached_position()
-    and repair.current() == key
-    and chapter7.exercise_after(key) ~= nil
+  if position ~= reached_position() then
+    return false
+  elseif DEFENCE_GOALS[key] then
+    return storage.defence_solved == true and defence.current() == key and chapter9.exercise_after(key) ~= nil
+  end
+  return storage.repair_solved == true and repair.current() == key and chapter7.exercise_after(key) ~= nil
+end
+
+-- Whether the exercise can be put back to the start. Not once the defence is
+-- complete: there would be no attack left to start.
+local function can_reset(player)
+  local place = away_place(player)
+  return place ~= nil and not (place == defence and reached_step(#CHAPTERS) == chapter9.DONE)
 end
 
 -- What the button to the next chapter says, or nil after the last one.
@@ -677,13 +719,19 @@ local function next_caption(chapter)
   return { "road-to-automation.next-chapter", chapter + 1 }
 end
 
--- Whether the raid can be started. Not while one is going on, nor from an
+-- Whether the attack can be started. Not while one is going on, nor from an
 -- earlier goal that the player is reading again.
-local function raid_choice(position, key, observed)
-  if key ~= "raid" or position ~= reached_position() or raid.is_running() then
+local function raid_choice(player, position, key, observed)
+  if
+    not DEFENCE_GOALS[key]
+    or position ~= reached_position()
+    or not defence.is_away(player)
+    or defence.is_running()
+    or observed.defence_solved
+  then
     return nil
   end
-  return chapter9.is_ready(observed) and "ready" or "unready"
+  return chapter9.is_ready(observed.turrets, observed.loaded_turrets) and "ready" or "unready"
 end
 
 -- What follows the chapter's name in the title. The page after the last goal is
@@ -702,22 +750,24 @@ local function render(player, observed)
   local goal = { prefix .. "goal-" .. key, table.unpack(counts(key, observed)) }
   local solved = shows_solved(position, key)
   if solved then
-    goal = { "road-to-automation.solved", { prefix .. "goal-" .. key, table.unpack(full_counts(key)) } }
+    goal = { "road-to-automation.solved", { prefix .. "goal-" .. key, table.unpack(full_counts(key, observed)) } }
   end
+
+  local failed = DEFENCE_GOALS[key] and position == reached_position() and storage.defence_failed
 
   goal_panel.show(player, {
     title = { prefix .. "title", title_part(step, last) },
     goal = goal,
     reason = { prefix .. "reason-" .. key, reason_word(key) },
-    how = { prefix .. "how-" .. (key == "raid" and storage.raid_failed and "retry" or key), hint_words(chapter, key) },
+    how = { prefix .. "how-" .. key .. (failed and "-retry" or ""), hint_words(chapter, key) },
     has_previous = position > 1,
     has_next = position < reached_position(),
     next_chapter = chapter == storage.chapter and key == "done" and next_caption(chapter) or nil,
     has_sample = SAMPLES[key] ~= nil,
-    raid = raid_choice(position, key, observed),
+    raid = raid_choice(player, position, key, observed),
     travel = travel_choice(player, chapter),
-    has_reset = repair.is_away(player),
-    has_next_exercise = solved and repair.is_away(player),
+    has_reset = can_reset(player),
+    has_next_exercise = solved and away_place(player) ~= nil,
   })
   sample.keep_only(player, SAMPLES[key])
 
@@ -804,11 +854,20 @@ end
 local function update()
   -- Already done in a new game; this is for saves from before it was.
   limit_research(game.forces.player)
-  raid.check()
+  local outcome = defence.update()
   local observed = observe()
   local before = reached_position()
   local chapter = storage.chapter
   storage[step_key(chapter)] = CHAPTERS[chapter].advance(reached_step(chapter), observed)
+  if CHAPTERS[chapter] == chapter9 and reached_step(chapter) < chapter9.DONE then
+    defence.prepare()
+  end
+  -- The last exercise completes the chapter, which has its own sound.
+  if outcome == "lost" or outcome == "won" and chapter9.exercise_after(defence.current()) then
+    for _, player in pairs(game.players) do
+      player.play_sound({ path = outcome == "won" and "utility/new_objective" or "utility/cannot_build" })
+    end
+  end
   if chapter == 4 and chapter4.needs_research_screen(reached_step(4)) then
     show_research_info()
   end
@@ -824,11 +883,10 @@ local function update()
     offer_all_research(game.forces.player)
   end
   if CHAPTERS[chapter] == chapter9 then
-    -- Shown on the map as the reason for attacks. Without spawners it draws none.
+    -- Shown on the map as the reason for attacks. The factory has no nests, so it
+    -- draws none there.
     -- The game allows this write; luacheck's definitions say otherwise.
     game.map_settings.pollution.enabled = true -- luacheck: ignore 122
-    local step = reached_step(chapter)
-    raid.mark_zone(game.surfaces[1], step > 1 and step < chapter9.DONE)
   end
   if chapter == 8 and not storage.limit_advised and observed.unlimited_belts > chapter8.SURPLUS then
     storage.limit_advised = true
@@ -876,6 +934,21 @@ end)
 
 script.on_configuration_changed(function()
   refusal.withdraw()
+  defence.stop_building()
+  -- Up to 0.5.0 chapter 9 was a single attack on the factory, with other steps.
+  if storage.raid_zone or storage.raid_won ~= nil or storage.raid then
+    for _, mark in ipairs(storage.raid_zone or {}) do
+      mark.destroy()
+    end
+    for _, unit in ipairs(storage.raid and storage.raid.units or {}) do
+      if unit.valid then
+        unit.destroy()
+      end
+    end
+    storage.raid, storage.raid_zone, storage.raid_won, storage.raid_failed = nil, nil, nil, nil
+    storage[step_key(#CHAPTERS)] = 1
+    storage.viewed = {}
+  end
   -- An expansion that was just enabled brings technologies that are not hidden.
   if storage.hidden_research then
     hide_research(game.forces.player)
@@ -946,7 +1019,7 @@ script.on_event(defines.events.on_research_finished, function(event)
 end)
 
 script.on_event(defines.events.on_entity_died, function(event)
-  raid.record_loss(event.entity)
+  defence.record_loss(event.entity)
 end)
 
 script.on_event(defines.events.on_player_toggled_alt_mode, update)
@@ -958,6 +1031,7 @@ script.on_event(defines.events.on_gui_click, function(event)
   if goal_panel.starts_next_chapter(event.element) then
     for _, each in pairs(game.players) do
       repair.leave(each)
+      defence.leave(each)
     end
     storage.chapter = math.min(storage.chapter + 1, #CHAPTERS)
     storage.viewed = {}
@@ -975,29 +1049,37 @@ script.on_event(defines.events.on_gui_click, function(event)
   end
   if goal_panel.starts_raid(event.element) then
     -- Checked again: the turrets may have changed since the button was drawn.
-    if not raid.is_running() and chapter9.is_ready(observe()) then
-      raid.start(game.surfaces[1])
+    local observed = observe()
+    if chapter9.is_ready(observed.turrets, observed.loaded_turrets) and not observed.defence_solved then
+      defence.attack()
     end
     update()
     return
   end
   if goal_panel.wants_travel(event.element) then
-    if repair.is_away(player) then
-      repair.leave(player)
-    else
-      repair.go(player)
+    local place = away_place(player)
+    if place then
+      place.leave(player)
+    elseif place_of(storage.chapter) then
+      place_of(storage.chapter).go(player)
     end
     update()
     return
   elseif goal_panel.wants_reset(event.element) then
-    repair.reset()
-    forget_repair()
+    if defence.is_away(player) then
+      defence.reset()
+    else
+      repair.reset()
+      forget_repair()
+    end
     update()
     return
   elseif goal_panel.wants_next_exercise(event.element) then
     local position, _, _, key = shown_goal(player)
     -- Another player may have pressed it first.
-    if shows_solved(position, key) then
+    if shows_solved(position, key) and DEFENCE_GOALS[key] then
+      defence.start(assert(chapter9.exercise_after(key)))
+    elseif shows_solved(position, key) then
       repair.start(assert(chapter7.exercise_after(key)))
       forget_repair()
     end
@@ -1012,5 +1094,6 @@ script.on_event(defines.events.on_gui_click, function(event)
   end
 end)
 
+script.on_nth_tick(2, defence.build)
 script.on_nth_tick(16, sample.tick)
 script.on_nth_tick(60, update)

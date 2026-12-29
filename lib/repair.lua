@@ -2,6 +2,7 @@
 -- body and items apart from those they left in the factory.
 local repair = {}
 
+local away = require("lib.away")
 local exercises = require("lib.exercises")
 
 local SURFACE = "road-to-automation-repair"
@@ -14,23 +15,6 @@ local function find_surface()
   return game.get_surface(SURFACE)
 end
 
-local function create_surface()
-  local surface = game.create_surface(SURFACE, {
-    default_enable_all_autoplace_controls = false,
-    width = 2 * HALF,
-    height = 2 * HALF,
-    autoplace_settings = {
-      entity = { treat_missing_as_default = false },
-      decorative = { treat_missing_as_default = false },
-    },
-    cliff_settings = { cliff_elevation_0 = 0, cliff_elevation_interval = 0, richness = 0 },
-  })
-  surface.request_to_generate_chunks({ 0, 0 }, 2)
-  surface.force_generate_chunk_requests()
-  surface.always_day = true
-  return surface
-end
-
 --- Names the exercise that is placed now.
 ---@return string
 function repair.current()
@@ -40,18 +24,7 @@ end
 -- Clears the surface, except for players, and places the current exercise.
 local function place_exercise(surface)
   local exercise = exercises.BY_NAME[repair.current()]
-  for _, entity in ipairs(surface.find_entities()) do
-    if entity.valid and entity.type ~= "character" then
-      entity.destroy()
-    end
-  end
-  local tiles = {}
-  for x = -HALF, HALF - 1 do
-    for y = -HALF, HALF - 1 do
-      tiles[#tiles + 1] = { name = "grass-1", position = { x, y } }
-    end
-  end
-  surface.set_tiles(tiles)
+  away.clear(surface, HALF)
   if exercise.power_everywhere ~= surface.has_global_electric_network then
     if exercise.power_everywhere then
       surface.create_global_electric_network()
@@ -60,28 +33,13 @@ local function place_exercise(surface)
     end
   end
   if exercise.power_everywhere then
-    local source = surface.create_entity({
-      name = "electric-energy-interface",
-      position = { HALF - 3, 3 - HALF },
-      force = "player",
-    })
-    source.minable_flag = false
-    source.destructible = false
-    source.operable = false
+    away.place_power(surface, { HALF - 3, 3 - HALF })
   end
   exercise.build(surface)
 end
 
 local function supply(player)
-  player.clear_cursor()
-  player.get_main_inventory().clear()
-  for _, stack in ipairs(exercises.BY_NAME[repair.current()].supplies) do
-    player.insert(stack)
-  end
-end
-
-local function arrival(surface)
-  return surface.find_non_colliding_position("character", ARRIVAL, 10, 0.5) or ARRIVAL
+  away.supply(player, exercises.BY_NAME[repair.current()].supplies)
 end
 
 --- Tells whether a player is at the exercises.
@@ -93,18 +51,6 @@ function repair.is_away(player)
   return player.physical_surface.name == SURFACE
 end
 
--- A player can only take a body on the surface they are on, so they leave the
--- old one first and travel without any.
-local function switch_body(player, surface, position, character)
-  if player.controller_type == defines.controllers.remote then
-    player.exit_remote_view()
-  end
-  player.opened = nil
-  player.set_controller({ type = defines.controllers.god })
-  player.teleport(position, surface)
-  player.set_controller({ type = defines.controllers.character, character = character })
-end
-
 --- Moves a player to the exercises. Their body stays in the factory with
 --- everything it carries.
 ---@param player LuaPlayer
@@ -114,34 +60,18 @@ function repair.go(player)
   end
   local surface = find_surface()
   if not surface then
-    surface = create_surface()
+    surface = away.create_surface(SURFACE, HALF, false)
+    surface.force_generate_chunk_requests()
     place_exercise(surface)
   end
-  storage.repair_homes = storage.repair_homes or {}
-  storage.repair_homes[player.index] = player.character
-  local position = arrival(surface)
-  local character = surface.create_entity({ name = "character", position = position, force = player.force })
-  switch_body(player, surface, position, character)
-  supply(player)
+  away.go(player, surface, ARRIVAL, exercises.BY_NAME[repair.current()].supplies)
 end
 
 --- Returns a player to the body they left in the factory.
 ---@param player LuaPlayer
 function repair.leave(player)
-  if not repair.is_away(player) then
-    return
-  end
-  local visitor = player.character
-  local home = storage.repair_homes[player.index]
-  if not (home and home.valid) then
-    local surface = game.surfaces[1]
-    local position = surface.find_non_colliding_position("character", player.force.get_spawn_position(surface), 32, 0.5)
-    home = surface.create_entity({ name = "character", position = position, force = player.force })
-  end
-  switch_body(player, home.surface, home.position, home)
-  storage.repair_homes[player.index] = nil
-  if visitor and visitor.valid then
-    visitor.destroy()
+  if repair.is_away(player) then
+    away.leave(player)
   end
 end
 
@@ -155,7 +85,7 @@ function repair.reset()
   for _, player in pairs(game.players) do
     if repair.is_away(player) then
       -- The new line may stand where the player was.
-      player.teleport(arrival(surface), surface)
+      player.teleport(away.arrival(surface, ARRIVAL), surface)
       supply(player)
     end
   end
