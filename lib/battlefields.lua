@@ -13,7 +13,8 @@ local landscape = require("lib.landscape")
 ---@field wave integer how many enemies come from each of them
 ---@field target MapPosition the part of the factory they head for
 ---@field pollution fun(x: number, y: number): number the level in the chunk around a position
----@field build fun(surface: LuaSurface) places everything on an empty map
+---@field terrain table the ground, in the form of the modules in lib/terrain/
+---@field build fun(surface: LuaSurface) places everything else
 
 local CHUNK = 32
 
@@ -52,7 +53,6 @@ end
 local DIRECTION_FAR = { 108, 0 }
 local around_long_factory = spread({ -16, 0 }, 70, 12)
 local function build_direction(surface)
-  landscape.place(surface, direction_terrain)
   machines(surface, { -42, -38 }, { -4, 0, 4 })
   machines(surface, { 6, 10 }, { -4, 0, 4 })
   for x = -36, 3 do
@@ -118,6 +118,7 @@ battlefields.BY_NAME = {
       end
       return x < -64 and math.min(8, around_long_factory(x, y)) or around_long_factory(x, y)
     end,
+    terrain = direction_terrain,
     build = build_direction,
   },
   walls = {
@@ -132,6 +133,7 @@ battlefields.BY_NAME = {
     wave = 45,
     target = { -10, 0 },
     pollution = spread({ -10, 0 }, 60, 15),
+    terrain = landscape.meadow(64),
     build = build_walls,
   },
   chokepoint = {
@@ -146,6 +148,7 @@ battlefields.BY_NAME = {
     wave = 45,
     target = { -30, 0 },
     pollution = spread({ -30, 0 }, 70, 15),
+    terrain = landscape.meadow(64),
     build = build_chokepoint,
   },
 }

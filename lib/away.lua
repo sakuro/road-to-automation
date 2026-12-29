@@ -2,7 +2,7 @@
 -- and items there, and those they left in the factory stay as they are.
 local away = {}
 
---- Creates an empty grass surface.
+--- Creates a surface. Its ground is still to be generated.
 ---@param name string
 ---@param half integer half of its width and height, a multiple of 32
 ---@param decorated boolean lets grass and pebbles grow where the ground suits them
@@ -24,20 +24,25 @@ function away.create_surface(name, half, decorated)
     cliff_settings = { cliff_elevation_0 = 0, cliff_elevation_interval = 0, richness = 0 },
   })
   surface.request_to_generate_chunks({ 0, 0 }, half / 32)
-  surface.force_generate_chunk_requests()
   surface.always_day = true
   return surface
+end
+
+--- Removes everything but players.
+---@param surface LuaSurface
+function away.remove_entities(surface)
+  for _, entity in ipairs(surface.find_entities()) do
+    if entity.valid and entity.type ~= "character" then
+      entity.destroy()
+    end
+  end
 end
 
 --- Removes everything but players and lays grass everywhere.
 ---@param surface LuaSurface
 ---@param half integer half of its width and height
 function away.clear(surface, half)
-  for _, entity in ipairs(surface.find_entities()) do
-    if entity.valid and entity.type ~= "character" then
-      entity.destroy()
-    end
-  end
+  away.remove_entities(surface)
   local tiles = {}
   for x = -half, half - 1 do
     for y = -half, half - 1 do

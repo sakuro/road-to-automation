@@ -859,6 +859,9 @@ local function update()
   local before = reached_position()
   local chapter = storage.chapter
   storage[step_key(chapter)] = CHAPTERS[chapter].advance(reached_step(chapter), observed)
+  if CHAPTERS[chapter] == chapter9 and reached_step(chapter) < chapter9.DONE then
+    defence.prepare()
+  end
   -- The last exercise completes the chapter, which has its own sound.
   if outcome == "lost" or outcome == "won" and chapter9.exercise_after(defence.current()) then
     for _, player in pairs(game.players) do
@@ -931,6 +934,7 @@ end)
 
 script.on_configuration_changed(function()
   refusal.withdraw()
+  defence.stop_building()
   -- Up to 0.5.0 chapter 9 was a single attack on the factory, with other steps.
   if storage.raid_zone or storage.raid_won ~= nil or storage.raid then
     for _, mark in ipairs(storage.raid_zone or {}) do
@@ -1090,5 +1094,6 @@ script.on_event(defines.events.on_gui_click, function(event)
   end
 end)
 
+script.on_nth_tick(2, defence.build)
 script.on_nth_tick(16, sample.tick)
 script.on_nth_tick(60, update)

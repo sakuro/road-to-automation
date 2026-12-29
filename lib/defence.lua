@@ -5,6 +5,7 @@ local defence = {}
 local away = require("lib.away")
 local battlefields = require("lib.battlefields")
 local chapter9 = require("lib.chapter9")
+local construction = require("lib.construction")
 
 local PREFIX = "road-to-automation-defence-"
 local AMMO = defines.inventory.turret_ammo
@@ -19,8 +20,13 @@ local function current_field()
   return battlefields.BY_NAME[defence.current()]
 end
 
--- Each exercise has a surface of its own, since their sizes differ.
+-- Each exercise has a surface of its own, since their sizes differ. One that is
+-- still being built does not count.
 local function find_surface()
+  local building = storage.defence_building
+  if building and building.name == defence.current() then
+    return nil
+  end
   return game.get_surface(PREFIX .. defence.current())
 end
 
@@ -35,26 +41,82 @@ local function hold_pollution(surface)
   end
 end
 
-local function place_exercise(surface)
-  local field = current_field()
-  away.clear(surface, field.half)
+-- The nests and the terrain are what the player has to read.
+local function reveal(surface)
+  local half = current_field().half
+  game.forces.player.chart(surface, { { -half, -half }, { half - 1, half - 1 } })
+end
+
+local function build_on(surface, field)
   field.build(surface)
-  surface.regenerate_decorative()
   -- Without power, the machines would flash a warning. In the northwest, where
   -- no enemies pass.
   away.place_power(surface, { 3 - field.half, 3 - field.half })
-  hold_pollution(surface)
-  -- The nests and the terrain are what the player has to read.
-  game.forces.player.chart(surface, { { -field.half, -field.half }, { field.half - 1, field.half - 1 } })
+end
+
+local function begin_building(name)
+  local surface = away.create_surface(PREFIX .. name, battlefields.BY_NAME[name].half, true)
+  surface.create_global_electric_network()
+  storage.defence_building = { name = name, done = 0 }
+end
+
+local function build_next_part()
+  local building = storage.defence_building
+  local field = battlefields.BY_NAME[building.name]
+  local parts = construction.plan(field.terrain)
+  building.done = building.done + 1
+  construction.perform(game.get_surface(PREFIX .. building.name), field.terrain, parts[building.done], function(surface)
+    build_on(surface, field)
+  end)
+  if building.done == #parts then
+    storage.defence_building = nil
+  end
+end
+
+--- Begins to build the map that the player needs next, unless it is there.
+function defence.prepare()
+  if storage.defence_building then
+    return
+  end
+  local name = find_surface() and chapter9.exercise_after(defence.current()) or defence.current()
+  if not game.get_surface(PREFIX .. name) then
+    begin_building(name)
+  end
+end
+
+--- Goes on with a map that is being built. To be called every few ticks.
+function defence.build()
+  local building = storage.defence_building
+  if
+    building
+    and construction.can_begin(game.get_surface(PREFIX .. building.name), battlefields.BY_NAME[building.name].half)
+  then
+    build_next_part()
+  end
+end
+
+--- Forgets a map that is being built: another version may divide it differently.
+function defence.stop_building()
+  if storage.defence_building then
+    game.delete_surface(PREFIX .. storage.defence_building.name)
+    storage.defence_building = nil
+  end
 end
 
 local function open_surface()
-  local surface = find_surface()
-  if not surface then
-    surface = away.create_surface(PREFIX .. defence.current(), current_field().half, true)
-    surface.create_global_electric_network()
-    place_exercise(surface)
+  if not find_surface() then
+    if not storage.defence_building then
+      begin_building(defence.current())
+    end
+    -- The player came before it was finished.
+    game.get_surface(PREFIX .. defence.current()).force_generate_chunk_requests()
+    while storage.defence_building do
+      build_next_part()
+    end
   end
+  local surface = find_surface()
+  hold_pollution(surface)
+  reveal(surface)
   return surface
 end
 
@@ -104,8 +166,12 @@ function defence.reset()
     return
   end
   forget_raid()
-  place_exercise(surface)
   local field = current_field()
+  away.remove_entities(surface)
+  construction.rebuild(surface, field.terrain, function()
+    build_on(surface, field)
+  end)
+  reveal(surface)
   for _, player in pairs(game.players) do
     if defence.is_away(player) then
       player.teleport(away.arrival(surface, field.arrival), surface)
@@ -126,6 +192,9 @@ function defence.start(name)
     end
   end
   forget_raid()
+  if storage.defence_building and storage.defence_building.name ~= name then
+    defence.stop_building()
+  end
   storage.defence_exercise = name
   if before then
     game.delete_surface(before)

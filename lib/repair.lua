@@ -61,6 +61,7 @@ function repair.go(player)
   local surface = find_surface()
   if not surface then
     surface = away.create_surface(SURFACE, HALF, false)
+    surface.force_generate_chunk_requests()
     place_exercise(surface)
   end
   away.go(player, surface, ARRIVAL, exercises.BY_NAME[repair.current()].supplies)
