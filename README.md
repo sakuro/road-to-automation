@@ -8,7 +8,7 @@ A tutorial for players new to Factorio. Start by making iron plates by hand, and
 
 ## Before you start
 
-This tutorial teaches the base game. The official expansions (Space Age, Quality, Elevated Rails, and Recycler) can stay on, but it does not run together with other mods. If you use any, turn them off first:
+This tutorial teaches the base game. The official expansions (Elevated Rails, Quality, Recycler, and Space Age) can stay on, but it does not run together with other mods. If you use any, turn them off first:
 
 1. In the main menu, open **Mods**.
 2. Disable every mod except **Base mod**, **Road to Automation**, and the official expansions.
