@@ -34,4 +34,5 @@
 
 /scenarios/*/blueprint.zip export-ignore=false binary
 /scenarios/*/description.json export-ignore=false
+/scenarios/*/image.png export-ignore=false binary
 /scenarios/*/locale/*/*.cfg export-ignore=false

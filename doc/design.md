@@ -701,6 +701,7 @@ scenarios/first-factory/
   control.lua                 lib/ の本体を読み込む1行だけ
   description.json
   blueprint.zip               マップ
+  image.png                   シナリオの選択画面に出る絵
   locale/{en,ja}/             シナリオの名前と説明だけ
 spec/                         lib/ の純粋な計算の単体テスト
 doc/design.md                 このファイル
@@ -724,13 +725,19 @@ doc/design.md                 このファイル
 ]
 ```
 
-`.gitattributes` の末尾に加える行。雛形のままでは、次の3種類が `git archive` で作る配布物から抜ける（2026年12月27日に再現し、この追記で直ることを確認済み）。
+`.gitattributes` の末尾に加える行。雛形のままでは、次の4種類が `git archive` で作る配布物から抜ける（2026年12月27日に再現し、この追記で直ることを確認済み）。
 
 ```gitattributes
 /scenarios/*/blueprint.zip export-ignore=false binary
 /scenarios/*/description.json export-ignore=false
+/scenarios/*/image.png export-ignore=false binary
 /scenarios/*/locale/*/*.cfg export-ignore=false
 ```
+
+### シナリオの絵
+
+- シナリオのフォルダに `image.png` を置く。`description.json` への記述は要らない。本体の絵は2048×1152で、MODの容量を抑えるため1536×864の256色にする。
+- 2章の終わりにあたる工場を撮影用に組んで撮った。5章以降のラインは、自分で考えてほしい答えになるので写さない。
 
 ### キャンペーンを使わない理由
 
