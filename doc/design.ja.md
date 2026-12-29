@@ -589,11 +589,11 @@ Altの単押し（Altモードの切り替え）と混同しやすいため、Al
 
 変換は、一時フォルダの設定とMOD（`base` と `read_terrain` だけ）で行う。
 
-1. エディタで保存したシナリオを、一時フォルダの `scenarios/` に写す。
-2. `--test-scenario <シナリオ名> --test-arg "<モジュール名> <指定>"` で開く。指定の意味は `tools/read_terrain/control.lua` に書く。今のデータは次の指定で作った。
-   - `plain`：指定なし
-   - `raid1`：`direction x=-8 ground=none`
-   - `raid3`：`chokepoint x=16 y=8 cliffs=-8 half=64 ground=water`。隘路を中央に寄せ、崖だけをさらに北へ動かして幅を約22タイルから狭めた。
+1. マップを直した時は、エディタで保存したものを「保存した後の整理」の手順2と3で整理し、`tools/read_terrain/scenarios/<モジュール名>/` の `blueprint.zip` と入れ替える。`control.lua` は空のままにする。エディタが付けるフリープレイ用のものは、開くたびに墜落船を置き、近くの木を消すことがある。
+2. `--test-scenario read_terrain/<モジュール名> --test-arg "<モジュール名> <指定>"` で開く。指定の意味は `tools/read_terrain/control.lua` に書く。今のデータは次の指定で作った。
+   - `plain`
+   - `direction x=-8 ground=none`
+   - `chokepoint x=16 y=8 cliffs=-8 half=64 ground=water`。隘路を中央に寄せ、崖だけをさらに北へ動かして幅を約22タイルから狭めた。
 3. `script-output/<モジュール名>.lua` を `lib/terrain/` に置き、`mise run test` で大きさと文字の対応を確かめる。
 
 #### 測った結果
@@ -696,7 +696,7 @@ Altの単押し（Altモードの切り替え）と混同しやすいため、Al
 
 ### 保存した後の整理
 
-エディタで保存したままの `blueprint.zip` には、次の余計な物が入る。マップを編集したら、リポジトリに入れる前に取り除く。
+エディタで保存したままの `blueprint.zip` には、次の余計な物が入る。マップを編集したら、リポジトリに入れる前に取り除く。`tools/read_terrain/scenarios/` のマップも同じ。
 
 - 編集した人の建設計画ライブラリ。マップの半分以上を占めていた（130KBが46KBになった）。
 - 保存した時の環境にある、すべてのアイテムやテクノロジーの名前。開いた環境にない名前があると「移行されたコンテンツ」の窓が出る。Space Ageは `satellite` と `mining-productivity-4` を取り除くので、拡張なしで保存したマップからこの2つを外しておく。Space Ageありで保存すると、逆に拡張なしの環境で約2,000の名前が余る。
