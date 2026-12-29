@@ -1,6 +1,7 @@
 local construction = require("lib.construction")
-local direction = require("lib.terrain.direction")
+local forest = require("lib.terrain.direction")
 local landscape = require("lib.landscape")
+local plain = require("lib.terrain.plain")
 
 local function covered(parts, kind)
   local last = 0
@@ -15,9 +16,10 @@ end
 
 describe("construction.plan", function()
   it("covers every row, line, and chunk once", function()
-    local parts = construction.plan(direction)
+    local terrain = { half = plain.half, rows = plain.rows, plants = forest.plants }
+    local parts = construction.plan(terrain)
     assert.are.equal(256, covered(parts, "tiles"))
-    assert.are.equal(#landscape.plant_lines(direction), covered(parts, "plants"))
+    assert.are.equal(#landscape.plant_lines(terrain), covered(parts, "plants"))
     assert.are.equal(1, covered(parts, "build"))
     assert.are.equal(64, covered(parts, "decoratives"))
   end)

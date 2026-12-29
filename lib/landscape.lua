@@ -34,6 +34,27 @@ function landscape.meadow(half)
   return { half = half, legend = { a = "grass-1" }, rows = rows, cliffs = {}, plants = {} }
 end
 
+--- Cuts the middle out of the ground of a larger terrain.
+---@param terrain table a module of lib/terrain/
+---@param half integer half of the new width and height
+---@return table terrain without cliffs, trees, and rocks
+function landscape.middle(terrain, half)
+  local margin = terrain.half - half
+  local rows = {}
+  for number = 1, 2 * half do
+    local row, start = {}, 0
+    for _, run in ipairs(landscape.runs(terrain.rows[number + margin])) do
+      local first, last = math.max(start, margin), math.min(start + run.count, margin + 2 * half)
+      if first < last then
+        row[#row + 1] = run.letter .. last - first
+      end
+      start = start + run.count
+    end
+    rows[number] = table.concat(row)
+  end
+  return { half = half, legend = terrain.legend, rows = rows, cliffs = {}, plants = {} }
+end
+
 --- Lists the lines of positions with the name of what stands there.
 ---@param terrain table a module of lib/terrain/
 ---@return { name: string, line: string }[]

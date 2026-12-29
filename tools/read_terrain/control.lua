@@ -1,7 +1,8 @@
 -- luacheck: read globals script game helpers log
 -- Writes the terrain of a map made in the editor as a module for lib/terrain/.
--- Load the map with this mod and `--test-arg NAME[:SHIFT]`; the result is
+-- Load the map with this mod and `--test-arg NAME[:SHIFT][:plants]`; the result is
 -- script-output/NAME.lua. SHIFT moves the trees east by that many tiles.
+-- With "plants" the ground is left out, for a map that shares that of another.
 -- See "地形の作り方" in doc/design.ja.md.
 
 -- Water in smaller patches is a leftover: tiles under a fish cannot be painted.
@@ -122,7 +123,7 @@ local function write_entities(lines, surface, shift)
 end
 
 script.on_nth_tick(1, function()
-  local name, shift = script.test_arg:match("^([%w_-]+):?(-?%d*)$")
+  local name, shift, only = script.test_arg:match("^([%w_-]+):?(-?%d*):?(%a*)$")
   local surface = game.surfaces[1]
   local half = surface.map_gen_settings.width / 2
   local tiles = read_tiles(surface, half)
@@ -134,7 +135,9 @@ script.on_nth_tick(1, function()
     "return {",
     ("  half = %d,"):format(half),
   }
-  write_tiles(lines, tiles, half)
+  if only ~= "plants" then
+    write_tiles(lines, tiles, half)
+  end
   write_entities(lines, surface, tonumber(shift) or 0)
   lines[#lines + 1] = "}\n"
   helpers.write_file(name .. ".lua", table.concat(lines, "\n"))

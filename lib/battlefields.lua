@@ -2,8 +2,9 @@
 -- enemies come from.
 local battlefields = {}
 
-local direction_terrain = require("lib.terrain.direction")
+local forest = require("lib.terrain.direction")
 local landscape = require("lib.landscape")
+local plain = require("lib.terrain.plain")
 
 ---@class Battlefield
 ---@field half integer half of the map's width and height
@@ -118,7 +119,13 @@ battlefields.BY_NAME = {
       end
       return x < -64 and math.min(8, around_long_factory(x, y)) or around_long_factory(x, y)
     end,
-    terrain = direction_terrain,
+    terrain = {
+      half = plain.half,
+      legend = plain.legend,
+      rows = plain.rows,
+      cliffs = forest.cliffs,
+      plants = forest.plants,
+    },
     build = build_direction,
   },
   walls = {
@@ -133,7 +140,7 @@ battlefields.BY_NAME = {
     wave = 45,
     target = { -10, 0 },
     pollution = spread({ -10, 0 }, 60, 15),
-    terrain = landscape.meadow(64),
+    terrain = landscape.middle(plain, 64),
     build = build_walls,
   },
   chokepoint = {
