@@ -21,11 +21,11 @@ local function show(player)
   goal_panel.hide(player)
   sample.close(player)
   -- After the mods are gone, a game that began with them still has no tutorial.
-  local text = { "road-to-automation.refusal-restart", { "gui-menu.quit-game" } }
+  local text = { "road-to-automation.refusal-restart", { "gui.exit" } }
   if mod_check.has_others(script.active_mods) then
     text = {
       "road-to-automation.refusal-text",
-      { "gui-menu.quit-game" },
+      { "gui.exit" },
       { "gui-menu.mods" },
       { "mod-name.base" },
       { "mod-name.road-to-automation" },
