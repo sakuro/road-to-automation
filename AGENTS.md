@@ -70,7 +70,7 @@ Do not create a section for the next release version directly; version bumping i
 
 # Scenario mod
 
-Road to Automation is a tutorial for new players, shipped as a scenario mod. Its design lives in `doc/design.md` (Japanese). Read the sections relevant to a task before starting it.
+Road to Automation is a tutorial for new players, shipped as a scenario mod. Its design lives in `doc/design.ja.md` (Japanese). Read the sections relevant to a task before starting it.
 
 ## Working with the design document
 
@@ -92,7 +92,7 @@ Factorio 2.1, base game only. The official expansions may be active, but the tut
 - Scenarios cannot define prototypes. Custom inputs and the like go in `prototypes/`.
 - `scenarios/<name>/blueprint.zip` is the map. It is made by hand in the map editor; do not generate or edit it.
 
-`.gitattributes` excludes every file from the archive unless listed. The scenario files need the lines given in `doc/design.md` ("雛形に加える変更"). After adding a new kind of file, commit, run `mise run build`, and check `unzip -l dist/*.zip`.
+`.gitattributes` excludes every file from the archive unless listed. The scenario files need the lines given in `doc/design.ja.md` ("雛形に加える変更"). After adding a new kind of file, commit, run `mise run build`, and check `unzip -l dist/*.zip`.
 
 ## Judging player progress
 
@@ -117,12 +117,12 @@ Factorio 2.1, base game only. The official expansions may be active, but the tut
 
 ## Language
 
-Write commits, pull requests, code comments, `README.md`, and this file in English. Write `doc/design.md` in Japanese.
+Write commits, pull requests, code comments, `README.md`, and this file in English. Write `doc/design.ja.md` in Japanese.
 
 # Document Map
 
 - README.md: Project overview; also published as the mod portal description
-- doc/design.md: Design of the tutorial (Japanese): decisions, chapters, map, detection, open questions
+- doc/design.ja.md: Design of the tutorial (Japanese): decisions, chapters, map, detection, open questions
 - CONTRIBUTING.md: Development setup and pull request guidelines
 - .scaffold-sync.json / .scaffold-sync.paths: scaffold-drift sync state and tracked-path list; do not delete (see CONTRIBUTING.md "Scaffold drift")
 
