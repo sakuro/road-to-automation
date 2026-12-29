@@ -85,10 +85,11 @@ local function build_blocked(surface)
   local belt = belts(build, -3, 4, 0)
   build("inserter", 5, 0, direction.east)
   build("wooden-chest", 6, 0)
-  -- Close to stopping when the player arrives.
-  fill_lane(belt, 1, PACK)
+  -- As the line would stop by itself: an inserter fills the far lane only, and
+  -- the machine holds a few packs. Any more would have to drain first, and a
+  -- repaired line would look broken for most of a minute.
   fill_lane(belt, 2, PACK)
-  machine.get_output_inventory().insert({ name = PACK, count = 10 })
+  machine.get_output_inventory().insert({ name = PACK, count = 4 })
 end
 
 -- Twelve drills and two machines need about 1.2 MW; one steam engine makes 0.9.
