@@ -24,8 +24,8 @@ To start the tutorial, choose **First Factory** under **Road to Automation** whe
 2. **Hands off**: belts and inserters that keep furnaces running
 3. **Electricity**: steam power, and inserters that need no fuel
 4. **Research**: a lab and automation science packs
-5. **Assembling machines**: science packs that make themselves
-6. **Growing the factory**: electric drills, and a boiler that refuels itself
+5. **Assembling machines**: make automation science packs automatically and feed them to the lab
+6. **Growing the factory**: electric drills, and coal delivered to the boiler automatically
 7. **Troubleshooting**: four exercises on lines that have stopped or run slowly
 8. **Logistic science packs**: design a line of your own
 9. **Defense** (optional): turrets, ammunition, and an attack that you start yourself
