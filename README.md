@@ -43,7 +43,3 @@ The tutorial does not cover trains, circuits, modules, or robots, and gives no r
 ## Languages
 
 English and Japanese
-
----
-
-Generated from [sakuro/factorio-mod-scaffold](https://github.com/sakuro/factorio-mod-scaffold)
