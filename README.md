@@ -16,7 +16,7 @@ This tutorial runs on the base game only. If you own Space Age, turn it off firs
 
 To go back, open **Mods** again, enable what you turned off, and disable Road to Automation. Your other saves are not changed.
 
-Disable it before you play freeplay or another scenario. It adds nothing there, and Steam achievements cannot be unlocked while a mod is active.
+Disable it before you play freeplay or another scenario, where it adds nothing. Steam achievements can be unlocked only while every mod other than the official expansions is disabled.
 
 ## What you will learn
 
