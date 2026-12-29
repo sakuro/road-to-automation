@@ -292,6 +292,7 @@ local function observe_repair()
     alt_mode = alt_mode,
     clean_packs = name == "mixed" and storage.repair_clean or 0,
     delivered_packs = name == "blocked" and seen.delivered or 0,
+    made_packs = name == "blocked" and storage.repair_total or 0,
     powered_drills = powered,
     power_steady = storage.repair_powered_since ~= nil and game.tick - storage.repair_powered_since >= 180,
     pack_rate = name == "slow" and pack_rate or 0,
@@ -424,6 +425,7 @@ local function observe()
     alt_mode = exercise.alt_mode,
     clean_packs = exercise.clean_packs,
     delivered_packs = exercise.delivered_packs,
+    made_packs = exercise.made_packs,
     powered_drills = exercise.powered_drills,
     power_steady = exercise.power_steady,
     pack_rate = exercise.pack_rate,
@@ -546,7 +548,8 @@ local function counts(key, observed)
   elseif key == "mixed" then
     return { of(observed.clean_packs, chapter7.PACK_GOAL) }
   elseif key == "blocked" then
-    return { of(observed.delivered_packs, chapter7.DELIVERY_GOAL) }
+    local delivered, delivery_goal = of(observed.delivered_packs, chapter7.DELIVERY_GOAL)
+    return { delivered, delivery_goal, of(observed.made_packs, chapter7.RESTART_GOAL) }
   elseif key == "shortage" then
     return { of(observed.powered_drills, chapter7.POWERED_DRILL_GOAL) }
   elseif key == "slow" then
@@ -617,6 +620,9 @@ local function hint_words(chapter, key)
 end
 
 local function reason_word(key)
+  if key == "turrets" then
+    return { "road-to-automation.raid-start" }
+  end
   return STATUS_WORDS[key] and { STATUS_WORDS[key] } or nil
 end
 
@@ -638,11 +644,16 @@ end
 -- The numbers of a solved exercise, whatever happened to its line since.
 local function full_counts(key)
   local goals = {
-    mixed = chapter7.PACK_GOAL,
-    blocked = chapter7.DELIVERY_GOAL,
-    shortage = chapter7.POWERED_DRILL_GOAL,
+    mixed = { chapter7.PACK_GOAL },
+    blocked = { chapter7.DELIVERY_GOAL, chapter7.RESTART_GOAL },
+    shortage = { chapter7.POWERED_DRILL_GOAL },
   }
-  return { goals[key], goals[key] }
+  local shown = {}
+  for _, goal in ipairs(goals[key]) do
+    shown[#shown + 1] = goal
+    shown[#shown + 1] = goal
+  end
+  return shown
 end
 
 -- Whether the shown goal is that of a solved exercise with another to follow.
@@ -675,6 +686,15 @@ local function raid_choice(position, key, observed)
   return chapter9.is_ready(observed) and "ready" or "unready"
 end
 
+-- What follows the chapter's name in the title. The page after the last goal is
+-- not a goal, so it has no number.
+local function title_part(step, last)
+  if step > last then
+    return { "road-to-automation.summary" }
+  end
+  return { "road-to-automation.step-count", step, last }
+end
+
 local function render(player, observed)
   local position, chapter, step, key = shown_goal(player)
   local last = CHAPTERS[chapter].DONE - 1
@@ -686,7 +706,7 @@ local function render(player, observed)
   end
 
   goal_panel.show(player, {
-    title = { prefix .. "title", math.min(step, last), last },
+    title = { prefix .. "title", title_part(step, last) },
     goal = goal,
     reason = { prefix .. "reason-" .. key, reason_word(key) },
     how = { prefix .. "how-" .. (key == "raid" and storage.raid_failed and "retry" or key), hint_words(chapter, key) },
