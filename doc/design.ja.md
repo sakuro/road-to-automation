@@ -830,7 +830,7 @@ doc/design.ja.md                 このファイル
 「Road to Automation」（自動化への道）とする。ゲームの核である自動化を示し、初心者にも通じ、同じmodに収める石油編も包める。名前だけではチュートリアルだと分かりにくいため、副題を付け、Mod Portalの概要文にも「tutorial」を入れる。
 
 - 表示名：Mod Portal（`info.json` の `title`）は Road to Automation: A Beginner's Tutorial。ゲーム内（ロケールの `[mod-name]`）は Road to Automation／自動化への道。新規ゲームの一覧は「mod名/シナリオ名」の形で、欄が狭いため副題を付けず、チュートリアルであることはシナリオの説明文で伝える。
-- 内部名：`road-to-automation`
+- 内部名：`road-to-automation`。Mod Portalの全件を内部名、題名、概要で調べ、似た名前のmodも、2.x向けに初心者へ基本を順に教えるmodもないことを確認した（2026年12月29日）。
 - シナリオ名：本編は First Factory（はじめての工場）、石油編は Oil Processing（石油精製）
 - 避けたい語：First Steps、New Hope、Introduction、Better、Easy、Campaign、Factorio
 
@@ -839,7 +839,6 @@ doc/design.ja.md                 このファイル
 - 標準のヒントの通知が、1〜2章で実際にどれくらい出るか。
 - 作れない物を製作メニューで検索した時、どう表示されるか。
 - 9章で汚染を有効にした時、マップの汚染の表示が初心者に見分けられる濃さか。
-- Mod Portalに似たmodがないか。同じ内部名のmodがないことは確認済み。公開の直前に確かめる。
 
 ## 次の作業
 
