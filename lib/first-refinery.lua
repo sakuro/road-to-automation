@@ -3,6 +3,7 @@
 
 local chapter1 = require("lib.oil.chapter1")
 local chapter2 = require("lib.oil.chapter2")
+local chapter3 = require("lib.oil.chapter3")
 local entity_state = require("lib.entity-state")
 local goal_line = require("lib.goal-line")
 local goal_panel = require("lib.goal-panel")
@@ -12,7 +13,7 @@ local refusal = require("lib.refusal")
 local research = require("lib.oil.research")
 local starting_items = require("lib.oil.starting-items")
 
-local progress = goal_line.new({ chapter1, chapter2 })
+local progress = goal_line.new({ chapter1, chapter2, chapter3 })
 
 -- Between the power plant and the empty lots, close to the coal of the first goal.
 local SPAWN = { x = 30, y = 30 }
@@ -77,11 +78,11 @@ local function count_stored_steel(surface, force)
 end
 
 -- The production statistics would count what the player crafts by hand too.
-local function count_assembled_poles(surface, force)
+local function count_assembled(surface, force, item)
   local made = 0
   for _, machine in ipairs(surface.find_entities_filtered({ type = "assembling-machine", force = force })) do
     local recipe = machine.get_recipe()
-    if recipe and recipe.name == "medium-electric-pole" then
+    if recipe and recipe.name == item then
       made = made + machine.products_finished
     end
   end
@@ -124,7 +125,8 @@ end
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
-  local assembled_poles = count_assembled_poles(surface, force)
+  local assembled_poles = count_assembled(surface, force, "medium-electric-pole")
+  local assembled_engines = count_assembled(surface, force, "engine-unit")
   return {
     fed_boilers = entity_state.count_fed_boilers(surface, force),
     oil_gathering_chosen = entity_state.research_chosen(force, chapter1.RESEARCH),
@@ -135,6 +137,8 @@ local function observe()
     steel_carried = is_at(chapter2, "steel-line") and is_steel_carried(surface, force),
     assembled_poles = assembled_poles,
     stored_poles = math.min(count_stored(surface, force, "medium-electric-pole"), assembled_poles),
+    assembled_engines = assembled_engines,
+    stored_engines = math.min(count_stored(surface, force, "engine-unit"), assembled_engines),
   }
 end
 
@@ -148,6 +152,8 @@ local function goal_counts(key, observed)
     return { observed.visited_places, #places.LIST }
   elseif key == "store" then
     return { math.min(observed.stored_poles, chapter2.POLE_GOAL), chapter2.POLE_GOAL }
+  elseif key == "engine-store" then
+    return { math.min(observed.stored_engines, chapter3.ENGINE_GOAL), chapter3.ENGINE_GOAL }
   end
   return {}
 end
