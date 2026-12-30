@@ -23,7 +23,7 @@ places.LIST = {
 ---@type Place
 places.OIL_FIELD = {
   name = "oil-field",
-  icon = { type = "fluid", name = "crude-oil" },
+  icon = { type = "entity", name = "crude-oil" },
   left = -131,
   top = 43,
   right = -121,
