@@ -30,6 +30,11 @@ describe("oil research.is_offered", function()
     assert.is_true(research.is_offered("chemical-science-pack", researched("plastics", "advanced-circuit")))
   end)
 
+  it("offers advanced oil processing once its packs can be made", function()
+    assert.is_false(research.is_offered("advanced-oil-processing", researched("oil-processing")))
+    assert.is_true(research.is_offered("advanced-oil-processing", researched("chemical-science-pack")))
+  end)
+
   it("does not offer anything else", function()
     assert.is_false(research.is_offered("toolbelt", researched("oil-processing")))
   end)

@@ -6,16 +6,18 @@ local chapter2 = require("lib.oil.chapter2")
 local chapter3 = require("lib.oil.chapter3")
 local chapter4 = require("lib.oil.chapter4")
 local chapter5 = require("lib.oil.chapter5")
+local chapter6 = require("lib.oil.chapter6")
 local entity_state = require("lib.entity-state")
 local goal_line = require("lib.goal-line")
 local goal_panel = require("lib.goal-panel")
 local parts_store = require("lib.oil.parts-store")
 local places = require("lib.oil.places")
+local rate = require("lib.rate")
 local refusal = require("lib.refusal")
 local research = require("lib.oil.research")
 local starting_items = require("lib.oil.starting-items")
 
-local progress = goal_line.new({ chapter1, chapter2, chapter3, chapter4, chapter5 })
+local progress = goal_line.new({ chapter1, chapter2, chapter3, chapter4, chapter5, chapter6 })
 
 -- Between the power plant and the empty lots, close to the coal of the first goal.
 local SPAWN = { x = 30, y = 30 }
@@ -90,7 +92,8 @@ local function count_assembled(surface, force, item)
   for _, machine in ipairs(surface.find_entities_filtered({ type = "assembling-machine", force = force })) do
     local recipe = machine.get_recipe()
     if recipe and recipe.name == item then
-      made = made + machine.products_finished
+      -- The machine counts how often it crafted, which can make several at once.
+      made = made + machine.products_finished * recipe.products[1].amount
     end
   end
   return made
@@ -116,6 +119,35 @@ end
 
 local function has_made_fluid(surface, force, fluid)
   return force.get_fluid_production_statistics(surface).get_input_count(fluid) > 0
+end
+
+local function count_running_engines(surface, force)
+  local running = 0
+  for _, engine in ipairs(surface.find_entities_filtered({ name = "steam-engine", force = force })) do
+    if engine.is_connected_to_electric_network() and engine.get_fluid_count("steam") > 0 then
+      running = running + 1
+    end
+  end
+  return running
+end
+
+local function count_supplied_labs(surface, force)
+  local supplied = 0
+  for _, lab in ipairs(surface.find_entities_filtered({ type = "lab", force = force })) do
+    if lab.get_item_count("chemical-science-pack") > 0 then
+      supplied = supplied + 1
+    end
+  end
+  return supplied
+end
+
+-- Returns the chemical science packs that machines made lately. The total is kept
+-- here, since a machine that is picked up takes its count along.
+local function record_science(assembled)
+  storage.science_total = (storage.science_total or 0) + math.max(0, assembled - (storage.science_assembled or 0))
+  storage.science_assembled = assembled
+  storage.science_history = storage.science_history or {}
+  return rate.record(storage.science_history, game.tick, storage.science_total, chapter6.RATE_WINDOW)
 end
 
 local function find_steel_furnaces(surface, force)
@@ -157,6 +189,7 @@ local function observe()
   local assembled_poles = count_assembled(surface, force, "medium-electric-pole")
   local made_plastic = count_made(surface, force, "plastic-bar")
   local made_sulfur = count_made(surface, force, "sulfur")
+  local assembled_science = count_assembled(surface, force, "chemical-science-pack")
   local assembled_engines = count_assembled(surface, force, "engine-unit")
   return {
     fed_boilers = entity_state.count_fed_boilers(surface, force),
@@ -182,6 +215,13 @@ local function observe()
     stored_sulfur = math.min(count_stored(surface, force, "sulfur"), made_sulfur),
     plastics_done = force.technologies["plastics"].researched,
     sulfur_done = force.technologies["sulfur-processing"].researched,
+    running_engines = count_running_engines(surface, force),
+    assembled_circuits = count_assembled(surface, force, "advanced-circuit"),
+    assembled_science = assembled_science,
+    supplied_labs = count_supplied_labs(surface, force),
+    recent_science = record_science(assembled_science),
+    circuits_done = force.technologies["advanced-circuit"].researched,
+    science_done = force.technologies["chemical-science-pack"].researched,
   }
 end
 
@@ -203,6 +243,20 @@ local function goal_counts(key, observed)
       chapter5.PLASTIC_GOAL,
       math.min(observed.stored_sulfur, chapter5.SULFUR_GOAL),
       chapter5.SULFUR_GOAL,
+    }
+  elseif key == "power" then
+    return {
+      math.min(observed.running_engines, chapter6.ENGINE_GOAL),
+      chapter6.ENGINE_GOAL,
+      math.min(observed.fed_boilers, chapter6.BOILER_GOAL),
+      chapter6.BOILER_GOAL,
+    }
+  elseif key == "science-pace" then
+    return {
+      math.min(observed.recent_science, chapter6.RATE_GOAL),
+      chapter6.RATE_GOAL,
+      math.min(observed.supplied_labs, chapter6.LAB_GOAL),
+      chapter6.LAB_GOAL,
     }
   end
   return {}
@@ -231,6 +285,13 @@ local function how(prefix, key)
     return { prefix .. "how-" .. key, { "gui-technology-preview.start-research" } }
   elseif key == "petroleum" then
     return { prefix .. "how-" .. key, { "recipe-name.basic-oil-processing" } }
+  elseif key == "power" then
+    return {
+      prefix .. "how-" .. key,
+      { "gui-electric-network.title" },
+      { "gui-electric-network.satisfaction" },
+      { "gui-electric-network.production" },
+    }
   end
   return { prefix .. "how-" .. key }
 end
