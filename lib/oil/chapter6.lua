@@ -29,8 +29,10 @@ chapter6.RATE_WINDOW = 3 * 60 * 60
 --- What the names of the locale start with.
 chapter6.LOCALE_PREFIX = "oil-chapter6"
 
---- The goals in the order they are shown, by the names used in the locale.
-chapter6.STEPS = { "power", "advanced-circuit", "chemical-science", "science-pace" }
+--- The goals in the order they are shown, by the names used in the locale. The power
+--- comes after the new machines: before them, less than half of it is in use, and
+--- the player would see no reason to expand the power plant.
+chapter6.STEPS = { "advanced-circuit", "chemical-science", "power", "science-pace" }
 
 --- Step number that stands for a completed chapter.
 chapter6.DONE = #chapter6.STEPS + 1
