@@ -4,6 +4,7 @@
 local chapter1 = require("lib.oil.chapter1")
 local chapter2 = require("lib.oil.chapter2")
 local chapter3 = require("lib.oil.chapter3")
+local chapter4 = require("lib.oil.chapter4")
 local entity_state = require("lib.entity-state")
 local goal_line = require("lib.goal-line")
 local goal_panel = require("lib.goal-panel")
@@ -13,13 +14,18 @@ local refusal = require("lib.refusal")
 local research = require("lib.oil.research")
 local starting_items = require("lib.oil.starting-items")
 
-local progress = goal_line.new({ chapter1, chapter2, chapter3 })
+local progress = goal_line.new({ chapter1, chapter2, chapter3, chapter4 })
 
 -- Between the power plant and the empty lots, close to the coal of the first goal.
 local SPAWN = { x = 30, y = 30 }
 
 -- The factory with its ores, but not the oil field, which comes in chapter 4.
 local FACTORY = { { -48, -42 }, { 104, 72 } }
+
+-- The way to the oil field.
+local WEST = { { -140, -42 }, { -48, 72 } }
+
+local TICKS_PER_MINUTE = 3600
 
 -- Before dawn, so that the first goals fall into the bright hours.
 local START_TIME = 0.70
@@ -89,6 +95,22 @@ local function count_assembled(surface, force, item)
   return made
 end
 
+local function count_held(item)
+  local held = 0
+  for _, player in pairs(game.players) do
+    held = held + player.get_item_count(item)
+  end
+  return held
+end
+
+local function count_refineries(surface, force)
+  return surface.count_entities_filtered({ name = "oil-refinery", force = force }) + count_held("oil-refinery")
+end
+
+local function has_made_fluid(surface, force, fluid)
+  return force.get_fluid_production_statistics(surface).get_input_count(fluid) > 0
+end
+
 local function find_steel_furnaces(surface, force)
   local found = {}
   for _, furnace in ipairs(surface.find_entities_filtered({ type = "furnace", force = force })) do
@@ -139,6 +161,12 @@ local function observe()
     stored_poles = math.min(count_stored(surface, force, "medium-electric-pole"), assembled_poles),
     assembled_engines = assembled_engines,
     stored_engines = math.min(count_stored(surface, force, "engine-unit"), assembled_engines),
+    pumped_crude = has_made_fluid(surface, force, "crude-oil"),
+    refineries = count_refineries(surface, force),
+    made_petroleum = has_made_fluid(surface, force, "petroleum-gas"),
+    oil_gathering_done = force.technologies[chapter1.RESEARCH].researched,
+    held_bricks = count_held("stone-brick"),
+    step_minutes = (game.tick - storage.step_tick) / TICKS_PER_MINUTE,
   }
 end
 
@@ -179,8 +207,20 @@ local function how(prefix, key)
   elseif key == "oil-gathering" then
     -- The game's own text can only be reached from here, not from our locale files.
     return { prefix .. "how-" .. key, { "gui-technology-preview.start-research" } }
+  elseif key == "petroleum" then
+    return { prefix .. "how-" .. key, { "recipe-name.basic-oil-processing" } }
   end
   return { prefix .. "how-" .. key }
+end
+
+-- The text about how to reach a goal, with the hint that is needed right now.
+local function how_with_hint(chapter, prefix, key, observed)
+  local text = how(prefix, key)
+  local hint = progress.CHAPTERS[chapter] == chapter4 and chapter4.hint(key, observed)
+  if hint then
+    return { "", text, "\n\n", { prefix .. "hint-" .. hint } }
+  end
+  return text
 end
 
 local function title_part(step, last)
@@ -212,7 +252,7 @@ local function render(player, observed)
     title = { prefix .. "title", title_part(step, steps.DONE - 1) },
     goal = { prefix .. "goal-" .. key, table.unpack(goal_counts(key, observed)) },
     reason = { prefix .. "reason-" .. key },
-    how = how(prefix, key),
+    how = position == reached_position() and how_with_hint(chapter, prefix, key, observed) or how(prefix, key),
     has_previous = position > 1,
     has_next = position < reached_position(),
     next_chapter = position == reached_position() and next_caption(chapter, key, observed) or nil,
@@ -228,16 +268,50 @@ local function render(player, observed)
   end
 end
 
--- Marks the places on the map. A tag needs its chunk to be charted, which takes a
--- few ticks after the start.
+-- Marks a place on the map. A tag needs its chunk to be charted, which takes a few
+-- ticks, so this is repeated until it works.
+local function mark_place(place)
+  if not storage.marked[place.name] then
+    local position = places.center(place)
+    local tag = game.forces.player.add_chart_tag(game.surfaces[1], { position = position, icon = place.icon })
+    storage.marked[place.name] = tag ~= nil or nil
+  end
+end
+
 local function mark_places()
-  local surface = game.surfaces[1]
   for _, place in ipairs(places.LIST) do
-    if not storage.marked[place.name] then
-      local tag = game.forces.player.add_chart_tag(surface, { position = places.center(place), icon = place.icon })
-      storage.marked[place.name] = tag ~= nil or nil
+    mark_place(place)
+  end
+end
+
+local function show_oil_field()
+  if not storage.marked[places.OIL_FIELD.name] then
+    game.forces.player.chart(game.surfaces[1], WEST)
+    mark_place(places.OIL_FIELD)
+  end
+end
+
+local function is_researched(name)
+  return game.forces.player.technologies[name].researched
+end
+
+-- Brings back what was hidden once the player can use it.
+local function offer_research()
+  local still_hidden = {}
+  for _, name in ipairs(storage.hidden_research) do
+    if research.is_offered(name, is_researched) then
+      local technology = game.forces.player.technologies[name]
+      -- The game allows these writes; luacheck's definitions say otherwise.
+      technology.enabled = true -- luacheck: ignore 122
+      if not technology.researched then
+        local progress_made = math.max(technology.saved_progress, research.head_start(name))
+        technology.saved_progress = progress_made -- luacheck: ignore 122
+      end
+    else
+      still_hidden[#still_hidden + 1] = name
     end
   end
+  storage.hidden_research = still_hidden
 end
 
 -- Shows what each machine makes. Only once for each player, so that their own
@@ -258,13 +332,18 @@ local function update()
     show_alt_mode()
     mark_places()
     record_visits()
+  elseif progress.CHAPTERS[storage.chapter] == chapter4 then
+    show_oil_field()
   end
+  offer_research()
+  storage.step_tick = storage.step_tick or game.tick
   local observed = observe()
   local before = reached_position()
   storage.step = progress.CHAPTERS[storage.chapter].advance(storage.step, observed)
   if reached_position() ~= before then
     -- A new goal takes over from whatever the player was reading.
     storage.viewed = {}
+    storage.step_tick = game.tick
   end
   -- The window follows the introduction instead of appearing along with it.
   if storage.window_pending then
@@ -295,7 +374,7 @@ end
 -- hidden. The names are kept, so that a later chapter can offer them again.
 local function hide_research(force)
   for name, technology in pairs(force.technologies) do
-    if technology.enabled and not technology.researched and not research.is_offered(name) then
+    if technology.enabled and not technology.researched and not research.is_offered(name, is_researched) then
       technology.enabled = false
       storage.hidden_research[#storage.hidden_research + 1] = name
     end
@@ -388,6 +467,7 @@ script.on_event(defines.events.on_gui_click, function(event)
     elseif storage.step == progress.CHAPTERS[storage.chapter].DONE and progress.CHAPTERS[storage.chapter + 1] then
       storage.chapter = storage.chapter + 1
       storage.step = 1
+      storage.step_tick = game.tick
       storage.viewed = {}
     end
     update()

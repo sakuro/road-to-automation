@@ -25,13 +25,42 @@ research.FINISHED = {
   "steel-processing",
 }
 
-local OFFERED = { [chapter1.RESEARCH] = true }
+local OFFERED = {
+  [chapter1.RESEARCH] = true,
+  -- It unlocks when crude oil is pumped, but not while it is hidden. A player who
+  -- pumps early would never get it, since a full pipe stops the pumpjack.
+  ["oil-processing"] = true,
+}
+
+-- What becomes useful after another technology, by its name.
+local OFFERED_AFTER = {
+  plastics = "oil-processing",
+  ["sulfur-processing"] = "oil-processing",
+}
+
+-- The labs of the ready-made factory would take hours for all of them.
+local HEAD_START = {
+  plastics = 0.8,
+  ["sulfur-processing"] = 0.8,
+}
 
 --- Tells whether a technology that is not finished can be chosen.
 ---@param name string
+---@param is_researched fun(name: string): boolean
 ---@return boolean
-function research.is_offered(name)
-  return OFFERED[name] == true
+function research.is_offered(name, is_researched)
+  if OFFERED[name] then
+    return true
+  end
+  local before = OFFERED_AFTER[name]
+  return before ~= nil and is_researched(before)
+end
+
+--- Returns the part of a technology that is done when it is offered, from 0 to 1.
+---@param name string
+---@return number
+function research.head_start(name)
+  return HEAD_START[name] or 0
 end
 
 return research

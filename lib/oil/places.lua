@@ -19,6 +19,17 @@ places.LIST = {
   { name = "parts", icon = { name = "assembling-machine-1" }, left = 16, top = 0, right = 43, bottom = 15 },
 }
 
+--- The oil field, which is not a part of the factory and comes in chapter 4.
+---@type Place
+places.OIL_FIELD = {
+  name = "oil-field",
+  icon = { type = "fluid", name = "crude-oil" },
+  left = -131,
+  top = 43,
+  right = -121,
+  bottom = 52,
+}
+
 --- Returns the name of the place at a position.
 ---@param position MapPosition
 ---@return string|nil

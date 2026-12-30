@@ -1,8 +1,36 @@
 local research = require("lib.oil.research")
 
-describe("oil research", function()
-  it("offers oil gathering only", function()
-    assert.is_true(research.is_offered("oil-gathering"))
-    assert.is_false(research.is_offered("plastics"))
+local function researched(...)
+  local done = {}
+  for _, name in ipairs({ ... }) do
+    done[name] = true
+  end
+  return function(name)
+    return done[name] == true
+  end
+end
+
+describe("oil research.is_offered", function()
+  it("offers oil gathering and what pumping crude oil unlocks from the start", function()
+    assert.is_true(research.is_offered("oil-gathering", researched()))
+    assert.is_true(research.is_offered("oil-processing", researched()))
+  end)
+
+  it("offers plastics and sulfur once crude oil was pumped", function()
+    for _, name in ipairs({ "plastics", "sulfur-processing" }) do
+      assert.is_false(research.is_offered(name, researched("oil-gathering")))
+      assert.is_true(research.is_offered(name, researched("oil-gathering", "oil-processing")))
+    end
+  end)
+
+  it("does not offer anything else", function()
+    assert.is_false(research.is_offered("toolbelt", researched("oil-processing")))
+  end)
+end)
+
+describe("oil research.head_start", function()
+  it("shortens only the long waits", function()
+    assert.are.equal(0.8, research.head_start("plastics"))
+    assert.are.equal(0, research.head_start("oil-gathering"))
   end)
 end)
