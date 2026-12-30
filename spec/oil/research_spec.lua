@@ -23,6 +23,13 @@ describe("oil research.is_offered", function()
     end
   end)
 
+  it("offers what chapter 6 needs one after the other", function()
+    assert.is_false(research.is_offered("advanced-circuit", researched("oil-processing")))
+    assert.is_true(research.is_offered("advanced-circuit", researched("plastics")))
+    assert.is_false(research.is_offered("chemical-science-pack", researched("plastics")))
+    assert.is_true(research.is_offered("chemical-science-pack", researched("plastics", "advanced-circuit")))
+  end)
+
   it("does not offer anything else", function()
     assert.is_false(research.is_offered("toolbelt", researched("oil-processing")))
   end)

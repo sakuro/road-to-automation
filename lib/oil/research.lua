@@ -36,12 +36,16 @@ local OFFERED = {
 local OFFERED_AFTER = {
   plastics = "oil-processing",
   ["sulfur-processing"] = "oil-processing",
+  ["advanced-circuit"] = "plastics",
+  ["chemical-science-pack"] = "advanced-circuit",
 }
 
 -- The labs of the ready-made factory would take hours for all of them.
 local HEAD_START = {
   plastics = 0.6,
   ["sulfur-processing"] = 0.6,
+  ["advanced-circuit"] = 0.6,
+  ["chemical-science-pack"] = 0.6,
 }
 
 --- Tells whether a technology that is not finished can be chosen.

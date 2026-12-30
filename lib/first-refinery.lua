@@ -5,6 +5,7 @@ local chapter1 = require("lib.oil.chapter1")
 local chapter2 = require("lib.oil.chapter2")
 local chapter3 = require("lib.oil.chapter3")
 local chapter4 = require("lib.oil.chapter4")
+local chapter5 = require("lib.oil.chapter5")
 local entity_state = require("lib.entity-state")
 local goal_line = require("lib.goal-line")
 local goal_panel = require("lib.goal-panel")
@@ -14,7 +15,7 @@ local refusal = require("lib.refusal")
 local research = require("lib.oil.research")
 local starting_items = require("lib.oil.starting-items")
 
-local progress = goal_line.new({ chapter1, chapter2, chapter3, chapter4 })
+local progress = goal_line.new({ chapter1, chapter2, chapter3, chapter4, chapter5 })
 
 -- Between the power plant and the empty lots, close to the coal of the first goal.
 local SPAWN = { x = 30, y = 30 }
@@ -107,6 +108,12 @@ local function count_refineries(surface, force)
   return surface.count_entities_filtered({ name = "oil-refinery", force = force }) + count_held("oil-refinery")
 end
 
+-- Everything a force made of an item, also by hand. It is for items that cannot be
+-- crafted by hand, or where that does not matter.
+local function count_made(surface, force, item)
+  return force.get_item_production_statistics(surface).get_input_count(item)
+end
+
 local function has_made_fluid(surface, force, fluid)
   return force.get_fluid_production_statistics(surface).get_input_count(fluid) > 0
 end
@@ -148,6 +155,8 @@ local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
   local assembled_poles = count_assembled(surface, force, "medium-electric-pole")
+  local made_plastic = count_made(surface, force, "plastic-bar")
+  local made_sulfur = count_made(surface, force, "sulfur")
   local assembled_engines = count_assembled(surface, force, "engine-unit")
   return {
     fed_boilers = entity_state.count_fed_boilers(surface, force),
@@ -167,6 +176,12 @@ local function observe()
     oil_gathering_done = force.technologies[chapter1.RESEARCH].researched,
     held_bricks = count_held("stone-brick"),
     step_minutes = (game.tick - storage.step_tick) / TICKS_PER_MINUTE,
+    made_plastic = made_plastic,
+    made_sulfur = made_sulfur,
+    stored_plastic = math.min(count_stored(surface, force, "plastic-bar"), made_plastic),
+    stored_sulfur = math.min(count_stored(surface, force, "sulfur"), made_sulfur),
+    plastics_done = force.technologies["plastics"].researched,
+    sulfur_done = force.technologies["sulfur-processing"].researched,
   }
 end
 
@@ -182,6 +197,13 @@ local function goal_counts(key, observed)
     return { math.min(observed.stored_poles, chapter2.POLE_GOAL), chapter2.POLE_GOAL }
   elseif key == "engine-store" then
     return { math.min(observed.stored_engines, chapter3.ENGINE_GOAL), chapter3.ENGINE_GOAL }
+  elseif key == "solids-store" then
+    return {
+      math.min(observed.stored_plastic, chapter5.PLASTIC_GOAL),
+      chapter5.PLASTIC_GOAL,
+      math.min(observed.stored_sulfur, chapter5.SULFUR_GOAL),
+      chapter5.SULFUR_GOAL,
+    }
   end
   return {}
 end
@@ -216,7 +238,8 @@ end
 -- The text about how to reach a goal, with the hint that is needed right now.
 local function how_with_hint(chapter, prefix, key, observed)
   local text = how(prefix, key)
-  local hint = progress.CHAPTERS[chapter] == chapter4 and chapter4.hint(key, observed)
+  local find_hint = progress.CHAPTERS[chapter].hint
+  local hint = find_hint and find_hint(key, observed)
   if hint then
     return { "", text, "\n\n", { prefix .. "hint-" .. hint } }
   end
