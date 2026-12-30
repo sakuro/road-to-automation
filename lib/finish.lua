@@ -3,7 +3,7 @@
 local finish = {}
 
 --- Replaces "chapterN" in the names of the locale.
-finish.KEY = "finish"
+finish.LOCALE_PREFIX = "finish"
 
 --- The sound for showing the page.
 finish.CUE = "utility/game_won"

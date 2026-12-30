@@ -3,7 +3,7 @@
 local goal_line = {}
 
 ---@class Chapter
----@field KEY string? replaces "chapterN" in the names of the locale
+---@field LOCALE_PREFIX string? replaces "chapterN" in the names of the locale
 ---@field CUE string? the sound for completing the chapter
 ---@field STEPS string[] the goals in the order they are shown
 ---@field DONE integer the step that stands for the completed chapter
@@ -18,7 +18,7 @@ function goal_line.new(chapters)
   ---@param chapter integer
   ---@return string
   function line.key(chapter)
-    return chapters[chapter].KEY or "chapter" .. chapter
+    return chapters[chapter].LOCALE_PREFIX or "chapter" .. chapter
   end
 
   --- Returns the place of a chapter's step in the line of all goals.

@@ -14,7 +14,7 @@ local chapter9 = {}
 
 --- Replaces "chapterN" in the names of the locale: the final page comes before
 --- this chapter and shifts its place in the line.
-chapter9.KEY = "chapter9"
+chapter9.LOCALE_PREFIX = "chapter9"
 
 --- The technology that the first goal asks for.
 chapter9.RESEARCH = "gun-turret"
