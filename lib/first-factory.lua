@@ -92,20 +92,13 @@ local function observe_inserters(surface, force)
   }
 end
 
-local function makes_iron(furnace)
-  local recipe = furnace.get_recipe()
-  local previous = furnace.previous_recipe
-  local name = recipe and recipe.name or previous and previous.name.name
-  return name == "iron-plate"
-end
-
 -- Looks at the electric inserters that have power and gather iron plates.
 local function observe_powered_inserters(surface, force)
   local furnaces, chest_inserters = {}, 0
   for _, inserter in ipairs(surface.find_entities_filtered({ name = "inserter", force = force })) do
     if inserter.is_connected_to_electric_network() and inserter.energy > 0 then
       local furnace = find_at(surface, inserter.pickup_position, { name = "stone-furnace" })
-      if furnace and makes_iron(furnace) then
+      if furnace and entity_state.smelts(furnace, "iron-plate") then
         furnaces[furnace.unit_number] = true
       end
       local chest = find_at(surface, inserter.drop_position, { type = "container" })

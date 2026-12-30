@@ -8,6 +8,17 @@ function entity_state.has_fuel(entity)
   return entity.burner.currently_burning ~= nil or not entity.get_fuel_inventory().is_empty()
 end
 
+--- Tells whether a furnace smelts something, or did so last while it waits.
+---@param furnace LuaEntity
+---@param item string also the name of the recipe
+---@return boolean
+function entity_state.smelts(furnace, item)
+  local recipe = furnace.get_recipe()
+  local previous = furnace.previous_recipe
+  local name = recipe and recipe.name or previous and previous.name.name
+  return name == item
+end
+
 --- Finds an entity on the tile of a position.
 ---@param surface LuaSurface
 ---@param position MapPosition

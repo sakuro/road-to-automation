@@ -1,4 +1,5 @@
 local places = require("lib.oil.places")
+local steps = require("lib.oil.steps")
 
 local chapter1 = {}
 
@@ -43,16 +44,11 @@ local IS_MET = {
 }
 
 --- Returns the step to show, given the one shown so far and what was observed.
----
---- Goals that are met already are passed at once, and the result never goes back.
 ---@param step integer
 ---@param observed OilChapter1Observation
 ---@return integer
 function chapter1.advance(step, observed)
-  while step < chapter1.DONE and IS_MET[chapter1.STEPS[step]](observed) do
-    step = step + 1
-  end
-  return step
+  return steps.advance(chapter1, IS_MET, step, observed)
 end
 
 return chapter1

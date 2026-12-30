@@ -2,6 +2,7 @@
 -- folder because a save keeps its own copy of the scenario's files.
 
 local chapter1 = require("lib.oil.chapter1")
+local chapter2 = require("lib.oil.chapter2")
 local entity_state = require("lib.entity-state")
 local goal_line = require("lib.goal-line")
 local goal_panel = require("lib.goal-panel")
@@ -11,7 +12,7 @@ local refusal = require("lib.refusal")
 local research = require("lib.oil.research")
 local starting_items = require("lib.oil.starting-items")
 
-local progress = goal_line.new({ chapter1 })
+local progress = goal_line.new({ chapter1, chapter2 })
 
 -- Between the power plant and the empty lots, close to the coal of the first goal.
 local SPAWN = { x = 30, y = 30 }
@@ -26,8 +27,12 @@ local function reached_position()
   return progress.position(storage.chapter, storage.step)
 end
 
+local function is_at(chapter, name)
+  return progress.CHAPTERS[storage.chapter] == chapter and chapter.STEPS[storage.step] == name
+end
+
 local function is_touring()
-  return progress.CHAPTERS[storage.chapter] == chapter1 and chapter1.STEPS[storage.step] == "tour"
+  return is_at(chapter1, "tour")
 end
 
 local function count_visited()
@@ -57,24 +62,79 @@ local function record_visits()
   end
 end
 
--- Counts the steel in chests, but no more than furnaces made.
-local function count_stored_steel(surface, force)
+local function count_stored(surface, force, item)
   local stored = 0
   for _, chest in ipairs(surface.find_entities_filtered({ type = "container", force = force })) do
-    stored = stored + chest.get_item_count("steel-plate")
+    stored = stored + chest.get_item_count(item)
   end
-  return math.min(stored, force.get_item_production_statistics(surface).get_input_count("steel-plate"))
+  return stored
+end
+
+-- Counts the steel in chests, but no more than furnaces made.
+local function count_stored_steel(surface, force)
+  local made = force.get_item_production_statistics(surface).get_input_count("steel-plate")
+  return math.min(count_stored(surface, force, "steel-plate"), made)
+end
+
+-- The production statistics would count what the player crafts by hand too.
+local function count_assembled_poles(surface, force)
+  local made = 0
+  for _, machine in ipairs(surface.find_entities_filtered({ type = "assembling-machine", force = force })) do
+    local recipe = machine.get_recipe()
+    if recipe and recipe.name == "medium-electric-pole" then
+      made = made + machine.products_finished
+    end
+  end
+  return made
+end
+
+local function find_steel_furnaces(surface, force)
+  local found = {}
+  for _, furnace in ipairs(surface.find_entities_filtered({ type = "furnace", force = force })) do
+    if entity_state.smelts(furnace, "steel-plate") then
+      found[#found + 1] = furnace
+    end
+  end
+  return found
+end
+
+local function is_far_from_all(position, entities)
+  for _, entity in ipairs(entities) do
+    local dx, dy = position.x - entity.position.x, position.y - entity.position.y
+    if dx * dx + dy * dy < chapter2.CARRY_DISTANCE ^ 2 then
+      return false
+    end
+  end
+  return true
+end
+
+local function is_steel_carried(surface, force)
+  local furnaces = find_steel_furnaces(surface, force)
+  if #furnaces == 0 then
+    return false
+  end
+  for _, belt in ipairs(surface.find_entities_filtered({ type = "transport-belt", force = force })) do
+    if belt.get_item_count("steel-plate") > 0 and is_far_from_all(belt.position, furnaces) then
+      return true
+    end
+  end
+  return false
 end
 
 local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
+  local assembled_poles = count_assembled_poles(surface, force)
   return {
     fed_boilers = entity_state.count_fed_boilers(surface, force),
     oil_gathering_chosen = entity_state.research_chosen(force, chapter1.RESEARCH),
     visited_places = count_visited(),
     tour_closed = storage.tour_closed == true,
     stored_steel = count_stored_steel(surface, force),
+    -- It goes through all belts, so it is left out while it does not matter.
+    steel_carried = is_at(chapter2, "steel-line") and is_steel_carried(surface, force),
+    assembled_poles = assembled_poles,
+    stored_poles = math.min(count_stored(surface, force, "medium-electric-pole"), assembled_poles),
   }
 end
 
@@ -86,6 +146,8 @@ local function goal_counts(key, observed)
     return { math.min(observed.stored_steel, chapter1.STEEL_GOAL), chapter1.STEEL_GOAL }
   elseif key == "tour" then
     return { observed.visited_places, #places.LIST }
+  elseif key == "store" then
+    return { math.min(observed.stored_poles, chapter2.POLE_GOAL), chapter2.POLE_GOAL }
   end
   return {}
 end
@@ -122,14 +184,23 @@ local function title_part(step, last)
   return { "road-to-automation.step-count", step, last }
 end
 
+-- The caption of the button below a goal that waits for the player, or nil.
+local function next_caption(chapter, key, observed)
+  if key == "tour" and observed.visited_places == #places.LIST then
+    -- The last place has a text too, so the tour waits until it has been read.
+    return { "road-to-automation.oil-tour-close" }
+  elseif key == "done" and progress.CHAPTERS[chapter + 1] then
+    return { "road-to-automation.next-chapter", chapter + 1 }
+  end
+  return nil
+end
+
 local function render(player, observed)
   local position = storage.viewed[player.index] or reached_position()
   local chapter, step = progress.locate(position)
   local steps = progress.CHAPTERS[chapter]
   local key = steps.STEPS[step] or "done"
   local prefix = "road-to-automation." .. progress.key(chapter) .. "-"
-  -- The last place has a text too, so the tour waits until it has been read.
-  local tour_over = key == "tour" and position == reached_position() and observed.visited_places == #places.LIST
 
   goal_panel.show(player, {
     title = { prefix .. "title", title_part(step, steps.DONE - 1) },
@@ -138,7 +209,7 @@ local function render(player, observed)
     how = how(prefix, key),
     has_previous = position > 1,
     has_next = position < reached_position(),
-    next_chapter = tour_over and { "road-to-automation.oil-tour-close" } or nil,
+    next_chapter = position == reached_position() and next_caption(chapter, key, observed) or nil,
     has_sample = false,
     has_next_exercise = false,
     has_reset = false,
@@ -306,7 +377,13 @@ end)
 
 script.on_event(defines.events.on_gui_click, function(event)
   if goal_panel.starts_next_chapter(event.element) then
-    storage.tour_closed = true
+    if is_touring() then
+      storage.tour_closed = true
+    elseif storage.step == progress.CHAPTERS[storage.chapter].DONE and progress.CHAPTERS[storage.chapter + 1] then
+      storage.chapter = storage.chapter + 1
+      storage.step = 1
+      storage.viewed = {}
+    end
     update()
     return
   end
