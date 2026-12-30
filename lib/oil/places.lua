@@ -12,7 +12,7 @@ local places = {}
 --- The places in the order they are listed. The areas do not overlap.
 places.LIST = {
   { name = "power", icon = { name = "steam-engine" }, left = 11, top = 34, right = 40, bottom = 61 },
-  { name = "smelting", icon = { name = "stone-furnace" }, left = 52, top = -7, right = 80, bottom = 14 },
+  { name = "smelting", icon = { name = "stone-furnace" }, left = 52, top = -8, right = 80, bottom = 13 },
   { name = "automation", icon = { name = "automation-science-pack" }, left = 30, top = -26, right = 44, bottom = -18 },
   { name = "logistic", icon = { name = "logistic-science-pack" }, left = 30, top = -39, right = 58, bottom = -27 },
   { name = "labs", icon = { name = "lab" }, left = 14, top = -33, right = 29, bottom = -24 },
