@@ -11,6 +11,7 @@ local chapter7 = require("lib.chapter7")
 local chapter8 = require("lib.chapter8")
 local chapter9 = require("lib.chapter9")
 local defence = require("lib.defence")
+local entity_state = require("lib.entity-state")
 local finish = require("lib.finish")
 local goal_panel = require("lib.goal-panel")
 local progress = require("lib.progress")
@@ -21,9 +22,10 @@ local research = require("lib.research")
 local sample = require("lib.sample")
 local starting_items = require("lib.starting-items")
 
-local function has_fuel(entity)
-  return entity.burner.currently_burning ~= nil or not entity.get_fuel_inventory().is_empty()
-end
+local can_run = entity_state.can_run
+local coal_arrives = entity_state.coal_arrives
+local find_at = entity_state.find_at
+local has_fuel = entity_state.has_fuel
 
 local function near_iron()
   for _, player in pairs(game.players) do
@@ -47,41 +49,12 @@ local function count_held(name)
   return count
 end
 
-local function find_at(surface, position, filter)
-  filter.position = { math.floor(position.x) + 0.5, math.floor(position.y) + 0.5 }
-  return surface.find_entities_filtered(filter)[1]
-end
-
-local function carries(belt, item)
-  for line = 1, belt.get_max_transport_line_index() do
-    if belt.get_transport_line(line).get_item_count(item) > 0 then
-      return true
-    end
-  end
-  return false
-end
-
 local function count_keys(set)
   local count = 0
   for _ in pairs(set) do
     count = count + 1
   end
   return count
-end
-
--- Tells whether coal is on a belt or about to enter it. A drill sends coal at a
--- multiple of the polling interval, so a look at one tile could miss every
--- piece. A belt moves less than two tiles between polls, so two tiles suffice.
-local function coal_arrives(belt)
-  if carries(belt, "coal") then
-    return true
-  end
-  for _, source in ipairs(belt.belt_neighbours.inputs) do
-    if carries(source, "coal") then
-      return true
-    end
-  end
-  return false
 end
 
 -- Looks at what the burner inserters do, wherever the player put them.
@@ -184,13 +157,6 @@ local function observe_assemblers(surface, force)
   return gears, packs, assembled
 end
 
-local function can_run(inserter)
-  if inserter.burner then
-    return has_fuel(inserter)
-  end
-  return inserter.is_connected_to_electric_network() and inserter.energy > 0
-end
-
 local function count_lab_inserters(surface, force)
   local count = 0
   for _, inserter in ipairs(surface.find_entities_filtered({ type = "inserter", force = force })) do
@@ -199,42 +165,6 @@ local function count_lab_inserters(surface, force)
     end
   end
   return count
-end
-
-local function research_started(force, name)
-  local technology = force.technologies[name]
-  local current = force.current_research
-  return technology.researched
-    or technology.saved_progress > 0
-    or (current ~= nil and current.name == name and force.research_progress > 0)
-end
-
-local function research_chosen(force, name)
-  if research_started(force, name) then
-    return true
-  end
-  for _, technology in ipairs(force.research_queue) do
-    if technology.name == name then
-      return true
-    end
-  end
-  return false
-end
-
--- Counts the boilers that burn coal which an inserter takes from a belt or a chest.
-local function count_fed_boilers(surface, force)
-  local fed = {}
-  for _, inserter in ipairs(surface.find_entities_filtered({ type = "inserter", force = force })) do
-    local boiler = find_at(surface, inserter.drop_position, { name = "boiler" })
-    if boiler and has_fuel(boiler) and can_run(inserter) then
-      local belt = find_at(surface, inserter.pickup_position, { type = "transport-belt" })
-      local chest = find_at(surface, inserter.pickup_position, { type = "container" })
-      if belt and coal_arrives(belt) or chest and chest.get_item_count("coal") > 0 then
-        fed[boiler.unit_number] = true
-      end
-    end
-  end
-  return count_keys(fed)
 end
 
 local function count_electric_iron_drills(surface, force)
@@ -424,11 +354,11 @@ local function observe()
     gear_assemblers = gear_assemblers,
     pack_assemblers = pack_assemblers,
     lab_inserters = count_lab_inserters(surface, force),
-    drill_research_started = research_started(force, chapter5.RESEARCH),
+    drill_research_started = entity_state.research_started(force, chapter5.RESEARCH),
     assembled_packs = assembled_packs,
-    next_research_chosen = research_chosen(force, chapter6.RESEARCH),
+    next_research_chosen = entity_state.research_chosen(force, chapter6.RESEARCH),
     electric_drills = owned("electric-mining-drill"),
-    fed_boilers = count_fed_boilers(surface, force),
+    fed_boilers = entity_state.count_fed_boilers(surface, force),
     electric_iron_drills = count_electric_iron_drills(surface, force),
     arrived = exercise.arrived,
     exercise = exercise.exercise,
