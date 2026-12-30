@@ -40,8 +40,8 @@ local OFFERED_AFTER = {
 
 -- The labs of the ready-made factory would take hours for all of them.
 local HEAD_START = {
-  plastics = 0.8,
-  ["sulfur-processing"] = 0.8,
+  plastics = 0.6,
+  ["sulfur-processing"] = 0.6,
 }
 
 --- Tells whether a technology that is not finished can be chosen.

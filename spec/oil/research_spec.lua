@@ -30,7 +30,7 @@ end)
 
 describe("oil research.head_start", function()
   it("shortens only the long waits", function()
-    assert.are.equal(0.8, research.head_start("plastics"))
+    assert.are.equal(0.6, research.head_start("plastics"))
     assert.are.equal(0, research.head_start("oil-gathering"))
   end)
 end)
