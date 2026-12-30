@@ -1,4 +1,4 @@
--- Runtime code of the "Oil Processing" scenario. It lives outside the scenario
+-- Runtime code of the "First Refinery" scenario. It lives outside the scenario
 -- folder because a save keeps its own copy of the scenario's files.
 
 local chapter1 = require("lib.oil.chapter1")
