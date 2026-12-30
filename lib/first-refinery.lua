@@ -154,8 +154,22 @@ local function mark_places()
   end
 end
 
+-- Shows what each machine makes. Only once for each player, so that their own
+-- choice stays afterwards.
+local function show_alt_mode()
+  for _, player in pairs(game.players) do
+    if not storage.alt_mode_shown[player.index] then
+      storage.alt_mode_shown[player.index] = true
+      local view = player.game_view_settings
+      view.show_entity_info = true
+      player.game_view_settings = view
+    end
+  end
+end
+
 local function update()
   if is_touring() then
+    show_alt_mode()
     mark_places()
     record_visits()
   end
@@ -245,6 +259,7 @@ script.on_init(function()
   storage.seen = {}
   storage.visited = {}
   storage.marked = {}
+  storage.alt_mode_shown = {}
   storage.hidden_research = {}
   prepare_world()
 end)
