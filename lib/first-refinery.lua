@@ -5,6 +5,7 @@ local chapter1 = require("lib.oil.chapter1")
 local entity_state = require("lib.entity-state")
 local goal_line = require("lib.goal-line")
 local goal_panel = require("lib.goal-panel")
+local parts_store = require("lib.oil.parts-store")
 local places = require("lib.oil.places")
 local refusal = require("lib.refusal")
 local research = require("lib.oil.research")
@@ -224,6 +225,13 @@ local function hide_research(force)
   end
 end
 
+local function stock_parts_store(surface)
+  for _, stock in ipairs(parts_store) do
+    local chest = assert(entity_state.find_at(surface, stock.position, { type = "container" }), stock.name)
+    chest.insert({ name = stock.name, count = stock.count })
+  end
+end
+
 -- The map brings along the state in which it was built.
 local function prepare_world()
   local surface = game.surfaces[1]
@@ -238,6 +246,7 @@ local function prepare_world()
     force.technologies[name].researched = true -- luacheck: ignore 122
   end
   hide_research(force)
+  stock_parts_store(surface)
 end
 
 script.on_load(function()
