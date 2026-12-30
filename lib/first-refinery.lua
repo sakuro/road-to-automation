@@ -49,7 +49,6 @@ local function record_visits()
     local name = new_place(player)
     if name then
       storage.visited[name] = true
-      storage.last_visited = name
       for _, each in pairs(game.players) do
         each.play_sound({ path = "utility/new_objective" })
       end
@@ -78,27 +77,36 @@ local function observe()
   }
 end
 
--- What the text of a goal refers to: the numbers it counts, or the places to see.
-local function goal_words(key, observed)
+-- The numbers a goal counts.
+local function goal_counts(key, observed)
   if key == "start-factory" then
     return { math.min(observed.fed_boilers, chapter1.BOILER_GOAL), chapter1.BOILER_GOAL }
   elseif key == "steel" then
     return { math.min(observed.stored_steel, chapter1.STEEL_GOAL), chapter1.STEEL_GOAL }
   elseif key == "tour" then
-    local words = { observed.visited_places, #places.LIST }
-    for _, place in ipairs(places.LIST) do
-      local state = storage.visited[place.name] and "visited" or "unvisited"
-      words[#words + 1] =
-        { "road-to-automation.oil-place-" .. state, { "road-to-automation.oil-place-" .. place.name } }
-    end
-    return words
+    return { observed.visited_places, #places.LIST }
   end
   return {}
 end
 
+-- The places to see, each with its description once it was reached. All of them
+-- stay, so that walking on does not take away what the player is reading.
+local function tour_list(prefix)
+  local list = { prefix .. "how-tour" }
+  for _, place in ipairs(places.LIST) do
+    local name = { "road-to-automation.oil-place-" .. place.name }
+    if storage.visited[place.name] then
+      list[#list + 1] = { "road-to-automation.oil-place-visited", name, { prefix .. "how-tour-" .. place.name } }
+    else
+      list[#list + 1] = { "road-to-automation.oil-place-unvisited", name }
+    end
+  end
+  return list
+end
+
 local function how(prefix, key)
-  if key == "tour" and storage.last_visited then
-    return { prefix .. "how-tour-" .. storage.last_visited }
+  if key == "tour" then
+    return tour_list(prefix)
   elseif key == "oil-gathering" then
     -- The game's own text can only be reached from here, not from our locale files.
     return { prefix .. "how-" .. key, { "gui-technology-preview.start-research" } }
@@ -124,7 +132,7 @@ local function render(player, observed)
 
   goal_panel.show(player, {
     title = { prefix .. "title", title_part(step, steps.DONE - 1) },
-    goal = { prefix .. "goal-" .. key, table.unpack(goal_words(key, observed)) },
+    goal = { prefix .. "goal-" .. key, table.unpack(goal_counts(key, observed)) },
     reason = { prefix .. "reason-" .. key },
     how = how(prefix, key),
     has_previous = position > 1,
