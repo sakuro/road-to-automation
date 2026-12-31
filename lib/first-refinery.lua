@@ -141,6 +141,49 @@ local function is_cracking(surface, force, recipe_name, fluid)
   return false
 end
 
+-- The networks of pipes that a machine is connected to, by their ids, and whether it is
+-- connected to another machine without a pipe between them.
+local function find_connections(machine, direction)
+  local segments, is_direct = {}, false
+  for index = 1, machine.fluids_count do
+    for _, connection in ipairs(machine.get_fluid_box_pipe_connections(index) or {}) do
+      local target = connection.target
+      if target and (not direction or connection.flow_direction == direction) then
+        if target.has_fluid_segment(connection.target_fluidbox_index) then
+          segments[target.get_fluid_segment_id(connection.target_fluidbox_index)] = true
+        else
+          is_direct = true
+        end
+      end
+    end
+  end
+  return segments, is_direct
+end
+
+-- Whether the petroleum gas of a plant that cracks light oil reaches another machine.
+local function is_cracked_gas_joined(surface, force)
+  local machines = surface.find_entities_filtered({ name = { "oil-refinery", "chemical-plant" }, force = force })
+  for _, plant in ipairs(machines) do
+    local recipe = plant.get_recipe()
+    if recipe and recipe.name == "light-oil-cracking" then
+      local outlets, is_direct = find_connections(plant, "output")
+      if is_direct then
+        return true
+      end
+      for _, machine in ipairs(machines) do
+        if machine ~= plant then
+          for segment in pairs(find_connections(machine)) do
+            if outlets[segment] then
+              return true
+            end
+          end
+        end
+      end
+    end
+  end
+  return false
+end
+
 -- Whether a refinery is full, but not of heavy or light oil. A fluid stops the
 -- refinery once it holds more than two batches of it.
 local function is_gas_blocked(surface, force)
@@ -265,6 +308,7 @@ local function observe()
     made_heavy = has_made_fluid(surface, force, "heavy-oil"),
     cracked_heavy = is_cracking(surface, force, "heavy-oil-cracking", "heavy-oil"),
     cracked_light = is_cracking(surface, force, "light-oil-cracking", "light-oil"),
+    cracked_gas_joined = is_at(chapter7, "light-cracking") and is_cracked_gas_joined(surface, force),
     step_petroleum = count_made_petroleum() - storage.step_petroleum,
     gas_blocked = is_gas_blocked(surface, force),
     advanced_oil_done = force.technologies["advanced-oil-processing"].researched,

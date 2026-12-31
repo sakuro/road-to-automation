@@ -5,6 +5,7 @@ local function state(changes)
     made_heavy = false,
     cracked_heavy = false,
     cracked_light = false,
+    cracked_gas_joined = true,
     step_petroleum = 0,
     gas_blocked = false,
     advanced_oil_done = true,
@@ -31,6 +32,11 @@ describe("oil chapter7.advance", function()
     assert.are.equal(chapter7.DONE, chapter7.advance(3, state({ cracked_light = true, step_petroleum = goal })))
   end)
 
+  it("waits until the gas from cracking goes somewhere", function()
+    local done = { cracked_light = true, step_petroleum = chapter7.PETROLEUM_GOAL, cracked_gas_joined = false }
+    assert.are.equal(3, chapter7.advance(3, state(done)))
+  end)
+
   it("shows the last goal before it counts the petroleum gas", function()
     local all = { made_heavy = true, cracked_heavy = true, cracked_light = true, step_petroleum = 9999 }
     assert.are.equal(2, chapter7.advance(1, state(all)))
@@ -50,9 +56,16 @@ describe("oil chapter7.hint", function()
   end)
 
   it("tells when a refinery stays full of petroleum gas", function()
-    local minutes = chapter7.BLOCKED_MINUTES
+    local minutes = chapter7.HINT_MINUTES
     assert.is_nil(chapter7.hint("heavy-cracking", state({ gas_blocked = true })))
     assert.are.equal("gas-full", chapter7.hint("heavy-cracking", state({ gas_blocked = true, step_minutes = minutes })))
+  end)
+
+  it("tells first that the gas from cracking goes nowhere", function()
+    local open = { cracked_light = true, cracked_gas_joined = false, gas_blocked = true }
+    assert.is_nil(chapter7.hint("light-cracking", state(open)))
+    open.step_minutes = chapter7.HINT_MINUTES
+    assert.are.equal("gas-outlet", chapter7.hint("light-cracking", state(open)))
   end)
 
   it("has nothing to say otherwise", function()

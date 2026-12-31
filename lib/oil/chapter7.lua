@@ -6,6 +6,7 @@ local chapter7 = {}
 ---@field made_heavy boolean whether a refinery made heavy oil
 ---@field cracked_heavy boolean whether a chemical plant cracks heavy oil
 ---@field cracked_light boolean whether a chemical plant cracks light oil
+---@field cracked_gas_joined boolean whether the gas of a plant that cracks light oil reaches another machine
 ---@field step_petroleum number petroleum gas made since the current goal was shown
 ---@field gas_blocked boolean whether only petroleum gas keeps a refinery from running
 ---@field advanced_oil_done boolean whether the recipes of this chapter can be used
@@ -15,9 +16,9 @@ local chapter7 = {}
 --- makes only 165 before it stops.
 chapter7.PETROLEUM_GOAL = 500
 
---- How long a refinery may be full of petroleum gas before the player is told. Right
---- after the recipe is changed, it waits for the old gas for some seconds.
-chapter7.BLOCKED_MINUTES = 1
+--- How long the player may take before a hint about gas that goes nowhere. Right after
+--- the recipe is changed, the refinery waits for the old gas for some seconds.
+chapter7.HINT_MINUTES = 1
 
 --- What the names of the locale start with.
 chapter7.LOCALE_PREFIX = "oil-chapter7"
@@ -36,7 +37,7 @@ local IS_MET = {
     return observed.cracked_heavy
   end,
   ["light-cracking"] = function(observed)
-    return observed.cracked_light and observed.step_petroleum >= chapter7.PETROLEUM_GOAL
+    return observed.cracked_light and observed.cracked_gas_joined and observed.step_petroleum >= chapter7.PETROLEUM_GOAL
   end,
 }
 
@@ -60,7 +61,12 @@ function chapter7.hint(key, observed)
     return nil
   elseif not observed.advanced_oil_done then
     return "oil-research"
-  elseif observed.gas_blocked and observed.step_minutes >= chapter7.BLOCKED_MINUTES then
+  elseif observed.step_minutes < chapter7.HINT_MINUTES then
+    return nil
+  elseif key == "light-cracking" and observed.cracked_light and not observed.cracked_gas_joined then
+    -- It comes first: the gas of the refinery can be full at the same time.
+    return "gas-outlet"
+  elseif observed.gas_blocked then
     return "gas-full"
   end
   return nil
