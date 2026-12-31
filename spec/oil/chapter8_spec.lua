@@ -6,7 +6,9 @@ local function state(changes)
     assembled_motors = 0,
     recent_motors = 0,
     controlled_pumps = 0,
-    gas_blocked_minutes = 0,
+    gas_blocked_lately = false,
+    recent_refining = 0,
+    step_minutes = 60,
     lubricant_done = true,
     electric_engine_done = true,
     circuit_network_done = true,
@@ -50,15 +52,14 @@ describe("oil chapter8.hint", function()
   end)
 
   it("tells when petroleum gas stops the refinery", function()
-    local minutes = chapter8.BLOCKED_MINUTES
-    assert.are.equal("gas-full", chapter8.hint("control", state({ gas_blocked_minutes = minutes })))
-    assert.is_nil(chapter8.hint("control", state({ gas_blocked_minutes = minutes / 2 })))
+    assert.are.equal("gas-full", chapter8.hint("control", state({ gas_blocked_lately = true })))
+    assert.is_nil(chapter8.hint("control", state({ gas_blocked_lately = true, recent_refining = 24 })))
   end)
 
   it("has nothing to say otherwise", function()
     for _, key in ipairs(chapter8.STEPS) do
       assert.is_nil(chapter8.hint(key, state()))
     end
-    assert.is_nil(chapter8.hint("done", state({ gas_blocked_minutes = 60 })))
+    assert.is_nil(chapter8.hint("done", state({ gas_blocked_lately = true })))
   end)
 end)

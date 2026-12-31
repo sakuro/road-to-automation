@@ -1,3 +1,4 @@
+local spare_gas = require("lib.oil.spare-gas")
 local steps = require("lib.oil.steps")
 
 local chapter8 = {}
@@ -7,7 +8,9 @@ local chapter8 = {}
 ---@field assembled_motors integer electric engine units that machines made
 ---@field recent_motors integer electric engine units that machines made lately
 ---@field controlled_pumps integer pumps with a condition that are wired to a storage tank
----@field gas_blocked_minutes number how long only petroleum gas has kept a refinery from running
+---@field gas_blocked_lately boolean see SpareGasObservation
+---@field recent_refining integer see SpareGasObservation
+---@field step_minutes number how long the current goal has been shown
 ---@field lubricant_done boolean whether lubricant can be made
 ---@field electric_engine_done boolean whether electric engine units can be made
 ---@field circuit_network_done boolean whether machines can be wired
@@ -22,9 +25,6 @@ chapter8.MOTOR_WINDOW = 3 * 60 * 60
 
 --- One pump is enough to hold back the cracking of heavy oil.
 chapter8.PUMP_GOAL = 1
-
---- How long petroleum gas may block a refinery before the player is told.
-chapter8.BLOCKED_MINUTES = 1
 
 --- What the names of the locale start with.
 chapter8.LOCALE_PREFIX = "oil-chapter8"
@@ -71,7 +71,7 @@ function chapter8.hint(key, observed)
     return nil
   elseif not observed[needed.observed] then
     return needed.hint
-  elseif observed.gas_blocked_minutes >= chapter8.BLOCKED_MINUTES then
+  elseif spare_gas.is_in_the_way(observed) then
     return "gas-full"
   end
   return nil

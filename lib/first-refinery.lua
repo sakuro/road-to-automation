@@ -17,6 +17,7 @@ local places = require("lib.oil.places")
 local rate = require("lib.rate")
 local refusal = require("lib.refusal")
 local research = require("lib.oil.research")
+local spare_gas = require("lib.oil.spare-gas")
 local starting_items = require("lib.oil.starting-items")
 
 local progress = goal_line.new({
@@ -234,21 +235,31 @@ local function count_supplied_labs(surface, force)
   return supplied
 end
 
--- Returns how much of an item machines made lately. The total is kept here, since a
+-- Returns how much of something machines made lately. The total is kept here, since a
 -- machine that is picked up takes its count along.
-local function record_made(item, assembled, window)
+local function record_made(name, assembled, window)
   storage.made = storage.made or {}
-  local made = storage.made[item] or { total = 0, assembled = 0, history = {} }
-  storage.made[item] = made
+  local made = storage.made[name] or { total = 0, assembled = 0, history = {} }
+  storage.made[name] = made
   made.total = made.total + math.max(0, assembled - made.assembled)
   made.assembled = assembled
   return rate.record(made.history, game.tick, made.total, window)
 end
 
--- Returns for how many minutes in a row only petroleum gas has blocked a refinery.
+-- Returns whether only petroleum gas blocked a refinery a moment ago.
 local function record_gas_block(is_blocked)
-  storage.gas_block_tick = is_blocked and (storage.gas_block_tick or game.tick) or nil
-  return storage.gas_block_tick and (game.tick - storage.gas_block_tick) / TICKS_PER_MINUTE or 0
+  if is_blocked then
+    storage.gas_block_tick = game.tick
+  end
+  return storage.gas_block_tick ~= nil and game.tick - storage.gas_block_tick <= spare_gas.LATELY
+end
+
+local function count_refining(surface, force)
+  local runs = 0
+  for _, refinery in ipairs(surface.find_entities_filtered({ name = "oil-refinery", force = force })) do
+    runs = runs + refinery.products_finished
+  end
+  return runs
 end
 
 -- The circuit networks that an entity is wired to, by their ids.
@@ -368,7 +379,8 @@ local function observe()
     cracked_light = is_cracking(surface, force, "light-oil-cracking", "light-oil"),
     cracked_gas_joined = is_at(chapter7, "light-cracking") and is_cracked_gas_joined(surface, force),
     step_petroleum = count_made_petroleum() - storage.step_petroleum,
-    gas_blocked_minutes = record_gas_block(is_gas_blocked(surface, force)),
+    gas_blocked_lately = record_gas_block(is_gas_blocked(surface, force)),
+    recent_refining = record_made("refining", count_refining(surface, force), spare_gas.WINDOW),
     advanced_oil_done = force.technologies["advanced-oil-processing"].researched,
     made_lubricant = has_made_fluid(surface, force, "lubricant"),
     assembled_motors = assembled_motors,

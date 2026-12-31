@@ -1,3 +1,4 @@
+local spare_gas = require("lib.oil.spare-gas")
 local steps = require("lib.oil.steps")
 
 local chapter7 = {}
@@ -8,7 +9,8 @@ local chapter7 = {}
 ---@field cracked_light boolean whether a chemical plant cracks light oil
 ---@field cracked_gas_joined boolean whether the gas of a plant that cracks light oil reaches another machine
 ---@field step_petroleum number petroleum gas made since the current goal was shown
----@field gas_blocked_minutes number how long only petroleum gas has kept a refinery from running
+---@field gas_blocked_lately boolean see SpareGasObservation
+---@field recent_refining integer see SpareGasObservation
 ---@field advanced_oil_done boolean whether the recipes of this chapter can be used
 ---@field step_minutes number how long the current goal has been shown
 
@@ -16,8 +18,7 @@ local chapter7 = {}
 --- makes only 165 before it stops.
 chapter7.PETROLEUM_GOAL = 500
 
---- How long the player may take before a hint about gas that goes nowhere. A refinery
---- waits for its gas to be used every now and then, which is nothing to worry about.
+--- How long the player may take to connect the gas from cracking before a hint.
 chapter7.HINT_MINUTES = 1
 
 --- What the names of the locale start with.
@@ -69,7 +70,7 @@ function chapter7.hint(key, observed)
   then
     -- It comes first: the gas of the refinery can be full at the same time.
     return "gas-outlet"
-  elseif observed.gas_blocked_minutes >= chapter7.HINT_MINUTES then
+  elseif spare_gas.is_in_the_way(observed) then
     return "gas-full"
   end
   return nil
