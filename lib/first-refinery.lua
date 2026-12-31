@@ -556,6 +556,8 @@ local function render(player, observed)
     title = { prefix .. "title", title_part(step, steps.DONE - 1) },
     goal = { prefix .. "goal-" .. key, table.unpack(goal_parameters(key, observed)) },
     reason = { prefix .. "reason-" .. key },
+    -- The last page says something there instead.
+    reason_is_heading = key == "done" and progress.CHAPTERS[chapter] ~= finish,
     how = position == reached_position() and how_with_hint(chapter, prefix, key, observed) or how(chapter, prefix, key),
     has_previous = position > 1,
     has_next = position < reached_position(),
