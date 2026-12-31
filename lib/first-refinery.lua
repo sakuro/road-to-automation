@@ -495,6 +495,8 @@ local function how(chapter, prefix, key)
     return { prefix .. "how-" .. key, { "entity-status.full-output" }, { "recipe-name.heavy-oil-cracking" } }
   elseif key == "light-cracking" then
     return { prefix .. "how-" .. key, { "entity-status.full-output" }, { "recipe-name.light-oil-cracking" } }
+  elseif key == "electric-engine" then
+    return { prefix .. "how-" .. key, { "gui-splitter.output-priority" } }
   elseif key == "control" then
     return { prefix .. "how-" .. key, { "gui-control-behavior-modes.enable-if" } }
   elseif progress.CHAPTERS[chapter] == finish then
