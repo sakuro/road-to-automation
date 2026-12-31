@@ -2,6 +2,8 @@
 Version: Unreleased
   Features:
     - Added First Refinery, a second tutorial for players who have finished First Factory: take over a ready-made factory, refine crude oil, and make chemical science packs
+  Changes:
+    - Names of items, machines, fluids, and technologies in the goal window have a color of their own, and icons only at the first mention
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-29
