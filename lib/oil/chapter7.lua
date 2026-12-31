@@ -8,7 +8,7 @@ local chapter7 = {}
 ---@field cracked_light boolean whether a chemical plant cracks light oil
 ---@field cracked_gas_joined boolean whether the gas of a plant that cracks light oil reaches another machine
 ---@field step_petroleum number petroleum gas made since the current goal was shown
----@field gas_blocked boolean whether only petroleum gas keeps a refinery from running
+---@field gas_blocked_minutes number how long only petroleum gas has kept a refinery from running
 ---@field advanced_oil_done boolean whether the recipes of this chapter can be used
 ---@field step_minutes number how long the current goal has been shown
 
@@ -16,8 +16,8 @@ local chapter7 = {}
 --- makes only 165 before it stops.
 chapter7.PETROLEUM_GOAL = 500
 
---- How long the player may take before a hint about gas that goes nowhere. Right after
---- the recipe is changed, the refinery waits for the old gas for some seconds.
+--- How long the player may take before a hint about gas that goes nowhere. A refinery
+--- waits for its gas to be used every now and then, which is nothing to worry about.
 chapter7.HINT_MINUTES = 1
 
 --- What the names of the locale start with.
@@ -61,12 +61,15 @@ function chapter7.hint(key, observed)
     return nil
   elseif not observed.advanced_oil_done then
     return "oil-research"
-  elseif observed.step_minutes < chapter7.HINT_MINUTES then
-    return nil
-  elseif key == "light-cracking" and observed.cracked_light and not observed.cracked_gas_joined then
+  elseif
+    key == "light-cracking"
+    and observed.cracked_light
+    and not observed.cracked_gas_joined
+    and observed.step_minutes >= chapter7.HINT_MINUTES
+  then
     -- It comes first: the gas of the refinery can be full at the same time.
     return "gas-outlet"
-  elseif observed.gas_blocked then
+  elseif observed.gas_blocked_minutes >= chapter7.HINT_MINUTES then
     return "gas-full"
   end
   return nil

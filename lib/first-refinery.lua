@@ -8,6 +8,7 @@ local chapter4 = require("lib.oil.chapter4")
 local chapter5 = require("lib.oil.chapter5")
 local chapter6 = require("lib.oil.chapter6")
 local chapter7 = require("lib.oil.chapter7")
+local chapter8 = require("lib.oil.chapter8")
 local entity_state = require("lib.entity-state")
 local goal_line = require("lib.goal-line")
 local goal_panel = require("lib.goal-panel")
@@ -18,7 +19,16 @@ local refusal = require("lib.refusal")
 local research = require("lib.oil.research")
 local starting_items = require("lib.oil.starting-items")
 
-local progress = goal_line.new({ chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7 })
+local progress = goal_line.new({
+  chapter1,
+  chapter2,
+  chapter3,
+  chapter4,
+  chapter5,
+  chapter6,
+  chapter7,
+  chapter8,
+})
 
 -- Between the power plant and the empty lots, close to the coal of the first goal.
 local SPAWN = { x = 30, y = 30 }
@@ -224,13 +234,60 @@ local function count_supplied_labs(surface, force)
   return supplied
 end
 
--- Returns the chemical science packs that machines made lately. The total is kept
--- here, since a machine that is picked up takes its count along.
-local function record_science(assembled)
-  storage.science_total = (storage.science_total or 0) + math.max(0, assembled - (storage.science_assembled or 0))
-  storage.science_assembled = assembled
-  storage.science_history = storage.science_history or {}
-  return rate.record(storage.science_history, game.tick, storage.science_total, chapter6.RATE_WINDOW)
+-- Returns how much of an item machines made lately. The total is kept here, since a
+-- machine that is picked up takes its count along.
+local function record_made(item, assembled, window)
+  storage.made = storage.made or {}
+  local made = storage.made[item] or { total = 0, assembled = 0, history = {} }
+  storage.made[item] = made
+  made.total = made.total + math.max(0, assembled - made.assembled)
+  made.assembled = assembled
+  return rate.record(made.history, game.tick, made.total, window)
+end
+
+-- Returns for how many minutes in a row only petroleum gas has blocked a refinery.
+local function record_gas_block(is_blocked)
+  storage.gas_block_tick = is_blocked and (storage.gas_block_tick or game.tick) or nil
+  return storage.gas_block_tick and (game.tick - storage.gas_block_tick) / TICKS_PER_MINUTE or 0
+end
+
+-- The circuit networks that an entity is wired to, by their ids.
+local function find_circuit_networks(entity)
+  local networks = {}
+  for _, connector in ipairs({ defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green }) do
+    local network = entity.get_circuit_network(connector)
+    if network then
+      networks[network.network_id] = true
+    end
+  end
+  return networks
+end
+
+local function has_condition(pump)
+  local behavior = pump.get_control_behavior()
+  local condition = behavior and behavior.circuit_enable_disable and behavior.circuit_condition
+  return condition and condition.first_signal ~= nil
+end
+
+local function count_controlled_pumps(surface, force)
+  local tank_networks = {}
+  for _, tank in ipairs(surface.find_entities_filtered({ type = "storage-tank", force = force })) do
+    for id in pairs(find_circuit_networks(tank)) do
+      tank_networks[id] = true
+    end
+  end
+  local controlled = 0
+  for _, pump in ipairs(surface.find_entities_filtered({ type = "pump", force = force })) do
+    if has_condition(pump) then
+      for id in pairs(find_circuit_networks(pump)) do
+        if tank_networks[id] then
+          controlled = controlled + 1
+          break
+        end
+      end
+    end
+  end
+  return controlled
 end
 
 local function find_steel_furnaces(surface, force)
@@ -273,6 +330,7 @@ local function observe()
   local made_plastic = count_made(surface, force, "plastic-bar")
   local made_sulfur = count_made(surface, force, "sulfur")
   local assembled_science = count_assembled(surface, force, "chemical-science-pack")
+  local assembled_motors = count_assembled(surface, force, "electric-engine-unit")
   local assembled_engines = count_assembled(surface, force, "engine-unit")
   return {
     fed_boilers = entity_state.count_fed_boilers(surface, force),
@@ -302,7 +360,7 @@ local function observe()
     assembled_circuits = count_assembled(surface, force, "advanced-circuit"),
     assembled_science = assembled_science,
     supplied_labs = count_supplied_labs(surface, force),
-    recent_science = record_science(assembled_science),
+    recent_science = record_made("chemical-science-pack", assembled_science, chapter6.RATE_WINDOW),
     circuits_done = force.technologies["advanced-circuit"].researched,
     science_done = force.technologies["chemical-science-pack"].researched,
     made_heavy = has_made_fluid(surface, force, "heavy-oil"),
@@ -310,8 +368,15 @@ local function observe()
     cracked_light = is_cracking(surface, force, "light-oil-cracking", "light-oil"),
     cracked_gas_joined = is_at(chapter7, "light-cracking") and is_cracked_gas_joined(surface, force),
     step_petroleum = count_made_petroleum() - storage.step_petroleum,
-    gas_blocked = is_gas_blocked(surface, force),
+    gas_blocked_minutes = record_gas_block(is_gas_blocked(surface, force)),
     advanced_oil_done = force.technologies["advanced-oil-processing"].researched,
+    made_lubricant = has_made_fluid(surface, force, "lubricant"),
+    assembled_motors = assembled_motors,
+    recent_motors = record_made("electric-engine-unit", assembled_motors, chapter8.MOTOR_WINDOW),
+    controlled_pumps = count_controlled_pumps(surface, force),
+    lubricant_done = force.technologies["lubricant"].researched,
+    electric_engine_done = force.technologies["electric-engine"].researched,
+    circuit_network_done = force.technologies["circuit-network"].researched,
   }
 end
 
@@ -355,6 +420,13 @@ local function goal_parameters(key, observed)
       math.floor(math.min(observed.step_petroleum, chapter7.PETROLEUM_GOAL)),
       chapter7.PETROLEUM_GOAL,
     }
+  elseif key == "control" then
+    return {
+      math.min(observed.recent_motors, chapter8.MOTOR_GOAL),
+      chapter8.MOTOR_GOAL,
+      math.min(observed.controlled_pumps, chapter8.PUMP_GOAL),
+      chapter8.PUMP_GOAL,
+    }
   end
   return {}
 end
@@ -393,6 +465,8 @@ local function how(prefix, key)
     return { prefix .. "how-" .. key, { "entity-status.full-output" }, { "recipe-name.heavy-oil-cracking" } }
   elseif key == "light-cracking" then
     return { prefix .. "how-" .. key, { "entity-status.full-output" }, { "recipe-name.light-oil-cracking" } }
+  elseif key == "control" then
+    return { prefix .. "how-" .. key, { "gui-control-behavior-modes.enable-if" } }
   end
   return { prefix .. "how-" .. key }
 end

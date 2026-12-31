@@ -42,6 +42,8 @@ local OFFERED_AFTER = {
   lubricant = "advanced-oil-processing",
   ["electric-engine"] = "lubricant",
   ["circuit-network"] = "advanced-oil-processing",
+  battery = "advanced-oil-processing",
+  robotics = "battery",
 }
 
 -- The labs of the ready-made factory would take hours for all of them.
@@ -54,6 +56,9 @@ local HEAD_START = {
   lubricant = 0.6,
   ["electric-engine"] = 0.6,
   ["circuit-network"] = 0.6,
+  battery = 0.6,
+  -- Robotics starts from nothing: while it goes on, the science packs use petroleum
+  -- gas, without which the refinery of chapter 8 would stop.
 }
 
 --- Tells whether a technology that is not finished can be chosen.
