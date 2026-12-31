@@ -5,6 +5,8 @@ local goal_panel = {}
 local NAME = "road-to-automation-goal"
 local PREVIOUS = NAME .. "-previous"
 local WIDTH = 480
+local TOP = 120
+local BOTTOM_MARGIN = 8
 
 ---@class GoalContent
 ---@field title LocalisedString
@@ -46,7 +48,7 @@ end
 
 local function create(player)
   local frame = player.gui.screen.add({ type = "frame", name = NAME, direction = "vertical" })
-  frame.location = { 8 * player.display_scale, 120 * player.display_scale }
+  frame.location = { 8 * player.display_scale, TOP * player.display_scale }
 
   local titlebar = frame.add({ type = "flow", name = "titlebar" })
   titlebar.drag_target = frame
@@ -70,8 +72,17 @@ local function create(player)
 
   local details = body.add({ type = "flow", name = "details", direction = "vertical" })
   details.style.padding = 12
+  -- Only the text scrolls, so that the buttons below it are always in reach.
+  local scroll = details.add({
+    type = "scroll-pane",
+    name = "scroll",
+    style = "naked_scroll_pane",
+    horizontal_scroll_policy = "never",
+  })
+  scroll.style.horizontally_stretchable = true
+  local text = scroll.add({ type = "flow", name = "texts", direction = "vertical" })
   for _, name in ipairs({ "reason", "how" }) do
-    local label = details.add({ type = "label", name = name })
+    local label = text.add({ type = "label", name = name })
     label.style.single_line = false
   end
   local start = details.add({
@@ -102,13 +113,23 @@ local function create(player)
   return frame
 end
 
+-- Goes back to the start of the text for a new goal, but not when the same goal is
+-- drawn again while the player reads.
+local function scroll_to_new_goal(frame, title)
+  local shown = helpers.table_to_json({ title })
+  if frame.tags.title ~= shown then
+    frame.body.details.scroll.scroll_to_top()
+    frame.tags = { title = shown }
+  end
+end
+
 --- Creates or updates the window of one player.
 ---@param player LuaPlayer
 ---@param content GoalContent
 function goal_panel.show(player, content)
   local frame = player.gui.screen[NAME]
   local parts = frame and frame.body.heading and frame.body.details.exercise
-  if frame and not (parts and parts[NEXT_EXERCISE] and frame.body.details[RAID]) then
+  if frame and not (parts and parts[NEXT_EXERCISE] and frame.body.details[RAID] and frame.body.details.scroll) then
     -- A save can hold a window from before these parts were added.
     frame.destroy()
     frame = nil
@@ -117,16 +138,19 @@ function goal_panel.show(player, content)
   frame.visible = true
   -- Set here rather than on creation, so that a window kept in a save follows.
   -- The parts need it too: they would shrink to the wrapped text, not fill the body.
+  frame.style.maximal_height = player.display_resolution.height / player.display_scale - TOP - BOTTOM_MARGIN
   frame.body.style.width = WIDTH
   frame.body.heading.style.width = WIDTH
   frame.body.details.style.width = WIDTH
-  frame.body.details.how.style.top_margin = content.reason_is_heading and HEADING_MARGIN or TEXT_MARGIN
+  local text = frame.body.details.scroll.texts
+  text.how.style.top_margin = content.reason_is_heading and HEADING_MARGIN or TEXT_MARGIN
   frame.titlebar.title.caption = content.title
   frame.titlebar[PREVIOUS].enabled = content.has_previous
   frame.titlebar[NEXT].enabled = content.has_next
   frame.body.heading.goal.caption = content.goal
-  frame.body.details.reason.caption = content.reason
-  frame.body.details.how.caption = content.how
+  text.reason.caption = content.reason
+  text.how.caption = content.how
+  scroll_to_new_goal(frame, content.title)
   frame.body.details[NEXT_CHAPTER].visible = content.next_chapter ~= nil
   frame.body.details[NEXT_CHAPTER].caption = content.next_chapter or ""
   frame.body.details[RAID].visible = content.raid ~= nil
