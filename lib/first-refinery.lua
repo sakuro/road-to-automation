@@ -462,12 +462,16 @@ local function goal_parameters(key, observed)
   return {}
 end
 
+local function place_name(place)
+  return { "road-to-automation.oil-place-" .. place.name }
+end
+
 -- The places to see, each with its description once it was reached. All of them
 -- stay, so that walking on does not take away what the player is reading.
 local function tour_list(prefix)
   local list = { prefix .. "how-tour" }
   for _, place in ipairs(places.LIST) do
-    local name = { "road-to-automation.oil-place-" .. place.name }
+    local name = place_name(place)
     if storage.visited[place.name] then
       list[#list + 1] = { "road-to-automation.oil-place-visited", name, { prefix .. "how-tour-" .. place.name } }
     else
@@ -574,6 +578,31 @@ local function mark_place(place)
   end
 end
 
+-- A pin only takes plain text, so its name is translated to the language of the
+-- player first, which takes a few ticks.
+local function add_named_pin(player, target, name)
+  local pin = player.add_pin(target)
+  local id = player.request_translation(name)
+  if id then
+    local unnamed = storage.unnamed_pins[player.index] or {}
+    storage.unnamed_pins[player.index] = unnamed
+    unnamed[id] = pin
+  end
+  return pin
+end
+
+local function name_pin(event)
+  local unnamed = storage.unnamed_pins and storage.unnamed_pins[event.player_index]
+  local pin = unnamed and unnamed[event.id]
+  if not pin then
+    return
+  end
+  unnamed[event.id] = nil
+  if pin.valid and event.translated then
+    pin.label = event.result
+  end
+end
+
 -- Shows every player the way to a marked place, with an arrow at the edge of the
 -- screen. A pin that the player removed is kept as invalid and not added again.
 local function pin_place(place)
@@ -584,7 +613,7 @@ local function pin_place(place)
   for _, player in pairs(game.connected_players) do
     local pins = storage.pins[player.index] or {}
     storage.pins[player.index] = pins
-    pins[place.name] = pins[place.name] or player.add_pin({ chart_tag = tag })
+    pins[place.name] = pins[place.name] or add_named_pin(player, { chart_tag = tag }, place_name(place))
   end
 end
 
@@ -693,8 +722,9 @@ local function tell_stopped_drills()
       link,
     })
     -- The game removes the pin together with the drill.
+    local name = { "road-to-automation.oil-depleted-drill", drill.entity.localised_name, drill.entity.name }
     for _, player in pairs(game.connected_players) do
-      player.add_pin({ entity = drill.entity })
+      add_named_pin(player, { entity = drill.entity }, name)
     end
   end
 end
@@ -709,6 +739,7 @@ local function update()
   -- Missing from saves made before the pins were added.
   storage.tags = storage.tags or {}
   storage.pins = storage.pins or {}
+  storage.unnamed_pins = storage.unnamed_pins or {}
   if is_touring() then
     show_alt_mode()
     record_visits()
@@ -819,6 +850,7 @@ script.on_init(function()
   storage.visited = {}
   storage.tags = {}
   storage.pins = {}
+  storage.unnamed_pins = {}
   storage.alt_mode_shown = {}
   storage.hidden_research = {}
   prepare_world()
@@ -839,6 +871,8 @@ script.on_event(defines.events.on_player_created, function(event)
   storage.window_pending = event.tick
   show_on_next_tick()
 end)
+
+script.on_event(defines.events.on_string_translated, name_pin)
 
 -- Polling alone would miss a player who runs through a place.
 script.on_event(defines.events.on_player_changed_position, function(event)
