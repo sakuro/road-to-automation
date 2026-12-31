@@ -10,6 +10,7 @@ local chapter6 = require("lib.oil.chapter6")
 local chapter7 = require("lib.oil.chapter7")
 local chapter8 = require("lib.oil.chapter8")
 local entity_state = require("lib.entity-state")
+local finish = require("lib.oil.finish")
 local goal_line = require("lib.goal-line")
 local goal_panel = require("lib.goal-panel")
 local parts_store = require("lib.oil.parts-store")
@@ -29,6 +30,7 @@ local progress = goal_line.new({
   chapter6,
   chapter7,
   chapter8,
+  finish,
 })
 
 -- Between the power plant and the empty lots, close to the coal of the first goal.
@@ -51,6 +53,10 @@ end
 
 local function is_at(chapter, name)
   return progress.CHAPTERS[storage.chapter] == chapter and chapter.STEPS[storage.step] == name
+end
+
+local function is_finished()
+  return progress.CHAPTERS[storage.chapter] == finish
 end
 
 local function is_touring()
@@ -470,7 +476,7 @@ local function tour_list(prefix)
   return list
 end
 
-local function how(prefix, key)
+local function how(chapter, prefix, key)
   if key == "tour" then
     return tour_list(prefix)
   elseif key == "oil-gathering" then
@@ -491,13 +497,15 @@ local function how(prefix, key)
     return { prefix .. "how-" .. key, { "entity-status.full-output" }, { "recipe-name.light-oil-cracking" } }
   elseif key == "control" then
     return { prefix .. "how-" .. key, { "gui-control-behavior-modes.enable-if" } }
+  elseif progress.CHAPTERS[chapter] == finish then
+    return { prefix .. "how-" .. key, { "gui-menu.mods" } }
   end
   return { prefix .. "how-" .. key }
 end
 
 -- The text about how to reach a goal, with the hint that is needed right now.
 local function how_with_hint(chapter, prefix, key, observed)
-  local text = how(prefix, key)
+  local text = how(chapter, prefix, key)
   local find_hint = progress.CHAPTERS[chapter].hint
   local hint = find_hint and find_hint(key, observed)
   if hint then
@@ -518,6 +526,8 @@ local function next_caption(chapter, key, observed)
   if key == "tour" and observed.visited_places == #places.LIST then
     -- The last place has a text too, so the tour waits until it has been read.
     return { "road-to-automation.oil-tour-close" }
+  elseif key == "done" and progress.CHAPTERS[chapter + 1] == finish then
+    return { "road-to-automation.to-finish" }
   elseif key == "done" and progress.CHAPTERS[chapter + 1] then
     return { "road-to-automation.next-chapter", chapter + 1 }
   end
@@ -535,7 +545,7 @@ local function render(player, observed)
     title = { prefix .. "title", title_part(step, steps.DONE - 1) },
     goal = { prefix .. "goal-" .. key, table.unpack(goal_parameters(key, observed)) },
     reason = { prefix .. "reason-" .. key },
-    how = position == reached_position() and how_with_hint(chapter, prefix, key, observed) or how(prefix, key),
+    how = position == reached_position() and how_with_hint(chapter, prefix, key, observed) or how(chapter, prefix, key),
     has_previous = position > 1,
     has_next = position < reached_position(),
     next_chapter = position == reached_position() and next_caption(chapter, key, observed) or nil,
@@ -578,12 +588,14 @@ local function is_researched(name)
   return game.forces.player.technologies[name].researched
 end
 
--- Brings back what was hidden once the player can use it.
+-- Brings back what was hidden once the player can use it, and the rest at the end
+-- for players who go on in the same factory.
 local function offer_research()
   local still_hidden = {}
   for _, name in ipairs(storage.hidden_research) do
-    if research.is_offered(name, is_researched) then
-      local technology = game.forces.player.technologies[name]
+    -- Technologies come and go with the expansions, which can change in a save.
+    local technology = game.forces.player.technologies[name]
+    if technology and (is_finished() or research.is_offered(name, is_researched)) then
       -- The game allows these writes; luacheck's definitions say otherwise.
       technology.enabled = true -- luacheck: ignore 122
       if not technology.researched then
@@ -709,7 +721,7 @@ end)
 script.on_configuration_changed(function()
   refusal.withdraw()
   -- An expansion that was just enabled brings technologies that are not hidden.
-  if storage.hidden_research then
+  if storage.hidden_research and not is_finished() then
     hide_research(game.forces.player)
   end
 end)
