@@ -7,6 +7,7 @@ local chapter3 = require("lib.oil.chapter3")
 local chapter4 = require("lib.oil.chapter4")
 local chapter5 = require("lib.oil.chapter5")
 local chapter6 = require("lib.oil.chapter6")
+local chapter7 = require("lib.oil.chapter7")
 local entity_state = require("lib.entity-state")
 local goal_line = require("lib.goal-line")
 local goal_panel = require("lib.goal-panel")
@@ -17,7 +18,7 @@ local refusal = require("lib.refusal")
 local research = require("lib.oil.research")
 local starting_items = require("lib.oil.starting-items")
 
-local progress = goal_line.new({ chapter1, chapter2, chapter3, chapter4, chapter5, chapter6 })
+local progress = goal_line.new({ chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7 })
 
 -- Between the power plant and the empty lots, close to the coal of the first goal.
 local SPAWN = { x = 30, y = 30 }
@@ -121,6 +122,45 @@ local function has_made_fluid(surface, force, fluid)
   return force.get_fluid_production_statistics(surface).get_input_count(fluid) > 0
 end
 
+local function count_made_petroleum()
+  return game.forces.player.get_fluid_production_statistics(game.surfaces[1]).get_input_count("petroleum-gas")
+end
+
+-- Whether a chemical plant is set to a recipe and its fluid was used. The plant alone
+-- does not tell: its count of products stays when it had another recipe before.
+local function is_cracking(surface, force, recipe_name, fluid)
+  if force.get_fluid_production_statistics(surface).get_output_count(fluid) == 0 then
+    return false
+  end
+  for _, plant in ipairs(surface.find_entities_filtered({ name = "chemical-plant", force = force })) do
+    local recipe = plant.get_recipe()
+    if recipe and recipe.name == recipe_name then
+      return true
+    end
+  end
+  return false
+end
+
+-- Whether a refinery is full, but not of heavy or light oil. A fluid stops the
+-- refinery once it holds more than two batches of it.
+local function is_gas_blocked(surface, force)
+  for _, refinery in ipairs(surface.find_entities_filtered({ name = "oil-refinery", force = force })) do
+    local recipe = refinery.get_recipe()
+    if recipe and refinery.status == defines.entity_status.full_output then
+      local others_full = false
+      for _, product in ipairs(recipe.products) do
+        if product.name ~= "petroleum-gas" and refinery.get_fluid_count(product.name) > 2 * product.amount then
+          others_full = true
+        end
+      end
+      if not others_full then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 local function count_running_engines(surface, force)
   local running = 0
   for _, engine in ipairs(surface.find_entities_filtered({ name = "steam-engine", force = force })) do
@@ -222,11 +262,17 @@ local function observe()
     recent_science = record_science(assembled_science),
     circuits_done = force.technologies["advanced-circuit"].researched,
     science_done = force.technologies["chemical-science-pack"].researched,
+    made_heavy = has_made_fluid(surface, force, "heavy-oil"),
+    cracked_heavy = is_cracking(surface, force, "heavy-oil-cracking", "heavy-oil"),
+    cracked_light = is_cracking(surface, force, "light-oil-cracking", "light-oil"),
+    step_petroleum = count_made_petroleum() - storage.step_petroleum,
+    gas_blocked = is_gas_blocked(surface, force),
+    advanced_oil_done = force.technologies["advanced-oil-processing"].researched,
   }
 end
 
--- The numbers a goal counts.
-local function goal_counts(key, observed)
+-- What fills the gaps in the text of a goal: mostly the numbers it counts.
+local function goal_parameters(key, observed)
   if key == "start-factory" then
     return { math.min(observed.fed_boilers, chapter1.BOILER_GOAL), chapter1.BOILER_GOAL }
   elseif key == "steel" then
@@ -257,6 +303,13 @@ local function goal_counts(key, observed)
       chapter6.RATE_GOAL,
       math.min(observed.supplied_labs, chapter6.LAB_GOAL),
       chapter6.LAB_GOAL,
+    }
+  elseif key == "advanced-oil" then
+    return { { "recipe-name.advanced-oil-processing" } }
+  elseif key == "light-cracking" then
+    return {
+      math.floor(math.min(observed.step_petroleum, chapter7.PETROLEUM_GOAL)),
+      chapter7.PETROLEUM_GOAL,
     }
   end
   return {}
@@ -292,6 +345,10 @@ local function how(prefix, key)
       { "gui-electric-network.satisfaction" },
       { "gui-electric-network.production" },
     }
+  elseif key == "heavy-cracking" then
+    return { prefix .. "how-" .. key, { "entity-status.full-output" }, { "recipe-name.heavy-oil-cracking" } }
+  elseif key == "light-cracking" then
+    return { prefix .. "how-" .. key, { "entity-status.full-output" }, { "recipe-name.light-oil-cracking" } }
   end
   return { prefix .. "how-" .. key }
 end
@@ -334,7 +391,7 @@ local function render(player, observed)
 
   goal_panel.show(player, {
     title = { prefix .. "title", title_part(step, steps.DONE - 1) },
-    goal = { prefix .. "goal-" .. key, table.unpack(goal_counts(key, observed)) },
+    goal = { prefix .. "goal-" .. key, table.unpack(goal_parameters(key, observed)) },
     reason = { prefix .. "reason-" .. key },
     how = position == reached_position() and how_with_hint(chapter, prefix, key, observed) or how(prefix, key),
     has_previous = position > 1,
@@ -411,6 +468,12 @@ local function show_alt_mode()
   end
 end
 
+-- Notes what the goal that is shown now is measured from.
+local function start_step()
+  storage.step_tick = game.tick
+  storage.step_petroleum = count_made_petroleum()
+end
+
 local function update()
   if is_touring() then
     show_alt_mode()
@@ -420,14 +483,16 @@ local function update()
     show_oil_field()
   end
   offer_research()
-  storage.step_tick = storage.step_tick or game.tick
+  if not storage.step_petroleum then
+    start_step()
+  end
   local observed = observe()
   local before = reached_position()
   storage.step = progress.CHAPTERS[storage.chapter].advance(storage.step, observed)
   if reached_position() ~= before then
     -- A new goal takes over from whatever the player was reading.
     storage.viewed = {}
-    storage.step_tick = game.tick
+    start_step()
   end
   -- The window follows the introduction instead of appearing along with it.
   if storage.window_pending then
@@ -551,7 +616,7 @@ script.on_event(defines.events.on_gui_click, function(event)
     elseif storage.step == progress.CHAPTERS[storage.chapter].DONE and progress.CHAPTERS[storage.chapter + 1] then
       storage.chapter = storage.chapter + 1
       storage.step = 1
-      storage.step_tick = game.tick
+      start_step()
       storage.viewed = {}
     end
     update()

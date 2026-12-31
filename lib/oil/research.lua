@@ -39,6 +39,9 @@ local OFFERED_AFTER = {
   ["advanced-circuit"] = "plastics",
   ["chemical-science-pack"] = "advanced-circuit",
   ["advanced-oil-processing"] = "chemical-science-pack",
+  lubricant = "advanced-oil-processing",
+  ["electric-engine"] = "lubricant",
+  ["circuit-network"] = "advanced-oil-processing",
 }
 
 -- The labs of the ready-made factory would take hours for all of them.
@@ -48,6 +51,9 @@ local HEAD_START = {
   ["advanced-circuit"] = 0.6,
   ["chemical-science-pack"] = 0.6,
   ["advanced-oil-processing"] = 0.6,
+  lubricant = 0.6,
+  ["electric-engine"] = 0.6,
+  ["circuit-network"] = 0.6,
 }
 
 --- Tells whether a technology that is not finished can be chosen.

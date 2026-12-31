@@ -35,6 +35,15 @@ describe("oil research.is_offered", function()
     assert.is_true(research.is_offered("advanced-oil-processing", researched("chemical-science-pack")))
   end)
 
+  it("offers what chapter 8 needs after advanced oil processing", function()
+    for _, name in ipairs({ "lubricant", "circuit-network" }) do
+      assert.is_false(research.is_offered(name, researched("chemical-science-pack")))
+      assert.is_true(research.is_offered(name, researched("advanced-oil-processing")))
+    end
+    assert.is_false(research.is_offered("electric-engine", researched("advanced-oil-processing")))
+    assert.is_true(research.is_offered("electric-engine", researched("lubricant")))
+  end)
+
   it("does not offer anything else", function()
     assert.is_false(research.is_offered("toolbelt", researched("oil-processing")))
   end)
