@@ -13,9 +13,9 @@ local chapter8 = {}
 ---@field circuit_network_done boolean whether machines can be wired
 
 --- How many electric engine units have to be made within the window. While cracking
---- takes the heavy oil away, three machines make about 2. A storage tank alone raises
---- that to about 5, and the pump with its condition to about 10.
-chapter8.MOTOR_GOAL = 8
+--- takes the heavy oil away, three machines make 3 at most. With the pump and its
+--- condition they make 8 to 10, the fewer the less petroleum gas is used.
+chapter8.MOTOR_GOAL = 6
 
 --- How long the rate looks back, in ticks.
 chapter8.MOTOR_WINDOW = 3 * 60 * 60
