@@ -706,6 +706,9 @@ local function start_step()
 end
 
 local function update()
+  -- Missing from saves made before the pins were added.
+  storage.tags = storage.tags or {}
+  storage.pins = storage.pins or {}
   if is_touring() then
     show_alt_mode()
     record_visits()
