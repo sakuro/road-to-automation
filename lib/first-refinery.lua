@@ -363,7 +363,6 @@ local function observe()
   local made_sulfur = count_made(surface, force, "sulfur")
   local assembled_science = count_assembled(surface, force, "chemical-science-pack")
   local assembled_motors = count_assembled(surface, force, "electric-engine-unit")
-  local assembled_engines = count_assembled(surface, force, "engine-unit")
   return {
     fed_boilers = entity_state.count_fed_boilers(surface, force),
     oil_gathering_chosen = entity_state.research_chosen(force, chapter1.RESEARCH),
@@ -374,8 +373,9 @@ local function observe()
     steel_carried = is_at(chapter2, "steel-line") and is_steel_carried(surface, force),
     assembled_poles = assembled_poles,
     stored_poles = math.min(count_stored(surface, force, "medium-electric-pole"), assembled_poles),
-    assembled_engines = assembled_engines,
-    stored_engines = math.min(count_stored(surface, force, "engine-unit"), assembled_engines),
+    assembled_engines = count_assembled(surface, force, "engine-unit"),
+    -- They cannot be crafted by hand, so all of them come from machines.
+    stored_engines = count_stored(surface, force, "engine-unit"),
     pumped_crude = has_made_fluid(surface, force, "crude-oil"),
     refineries = count_refineries(surface, force),
     made_petroleum = has_made_fluid(surface, force, "petroleum-gas"),
