@@ -7,14 +7,10 @@ local chapter4 = {}
 ---@field refineries integer oil refineries that are placed or carried
 ---@field made_petroleum boolean
 ---@field oil_gathering_done boolean whether pumpjacks can be crafted
----@field held_bricks integer stone bricks that players carry
 ---@field step_minutes number how long the goal has been shown
 
---- Stone bricks that one oil refinery takes.
-chapter4.BRICK_GOAL = 10
-
 --- How long a player may look for the way to make stone bricks before being told.
-chapter4.HINT_MINUTES = 3
+chapter4.HINT_MINUTES = 1
 
 --- What the names of the locale start with.
 chapter4.LOCALE_PREFIX = "oil-chapter4"
@@ -53,11 +49,7 @@ end
 function chapter4.hint(key, observed)
   if key == "pumpjack" and not observed.oil_gathering_done then
     return "research"
-  elseif
-    key == "refinery"
-    and observed.step_minutes >= chapter4.HINT_MINUTES
-    and observed.held_bricks < chapter4.BRICK_GOAL
-  then
+  elseif key == "refinery" and observed.step_minutes >= chapter4.HINT_MINUTES then
     return "bricks"
   end
   return nil

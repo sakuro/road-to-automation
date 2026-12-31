@@ -6,7 +6,6 @@ local function state(changes)
     refineries = 0,
     made_petroleum = false,
     oil_gathering_done = true,
-    held_bricks = 0,
     step_minutes = 0,
   }
   for key, value in pairs(changes or {}) do
@@ -44,11 +43,10 @@ describe("oil chapter4.hint", function()
     assert.is_nil(chapter4.hint("pumpjack", state()))
   end)
 
-  it("tells about stone bricks only after a while without enough of them", function()
+  it("tells about stone bricks only after a while without an oil refinery", function()
     local late = chapter4.HINT_MINUTES
-    assert.is_nil(chapter4.hint("refinery", state({ step_minutes = late - 1 })))
+    assert.is_nil(chapter4.hint("refinery", state({ step_minutes = late / 2 })))
     assert.are.equal("bricks", chapter4.hint("refinery", state({ step_minutes = late })))
-    assert.is_nil(chapter4.hint("refinery", state({ step_minutes = late, held_bricks = chapter4.BRICK_GOAL })))
   end)
 
   it("has nothing to say about the last goal", function()

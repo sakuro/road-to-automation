@@ -380,7 +380,6 @@ local function observe()
     refineries = count_refineries(surface, force),
     made_petroleum = has_made_fluid(surface, force, "petroleum-gas"),
     oil_gathering_done = force.technologies[chapter1.RESEARCH].researched,
-    held_bricks = count_held("stone-brick"),
     step_minutes = (game.tick - storage.step_tick) / TICKS_PER_MINUTE,
     made_plastic = made_plastic,
     made_sulfur = made_sulfur,
