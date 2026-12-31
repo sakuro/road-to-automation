@@ -472,10 +472,12 @@ end
 -- stay, so that walking on does not take away what the player is reading.
 local function tour_list(prefix)
   local list = { prefix .. "how-tour" }
+  local priority = { "gui-splitter.output-priority" }
   for _, place in ipairs(places.LIST) do
     local name = place_name(place)
     if storage.visited[place.name] then
-      list[#list + 1] = { "road-to-automation.oil-place-visited", name, { prefix .. "how-tour-" .. place.name } }
+      list[#list + 1] =
+        { "road-to-automation.oil-place-visited", name, { prefix .. "how-tour-" .. place.name, priority } }
     else
       list[#list + 1] = { "road-to-automation.oil-place-unvisited", name }
     end
