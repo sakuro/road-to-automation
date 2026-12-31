@@ -274,10 +274,22 @@ local function find_circuit_networks(entity)
   return networks
 end
 
+-- A player who has the pump open may still be entering the condition.
+local function is_open(entity)
+  for _, player in pairs(game.players) do
+    if player.opened == entity then
+      return true
+    end
+  end
+  return false
+end
+
 local function has_condition(pump)
   local behavior = pump.get_control_behavior()
-  local condition = behavior and behavior.circuit_enable_disable and behavior.circuit_condition
-  return condition and condition.first_signal ~= nil
+  return behavior ~= nil
+    and behavior.circuit_enable_disable
+    and chapter8.holds_back(behavior.circuit_condition)
+    and not is_open(pump)
 end
 
 local function count_controlled_pumps(surface, force)

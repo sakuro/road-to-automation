@@ -53,6 +53,21 @@ local NEEDED_RESEARCH = {
   control = { observed = "circuit_network_done", hint = "circuit-network-research" },
 }
 
+local MORE_THAN = { [">"] = true, ["≥"] = true, [">="] = true }
+
+--- Tells whether a condition lets a pump run only once there is enough of something.
+---
+--- The game fills in the rest as soon as a signal is chosen, so a signal alone does
+--- not show that the player finished the condition.
+---@param condition { first_signal: table?, second_signal: table?, comparator: string?, constant: integer? }|nil
+---@return boolean
+function chapter8.holds_back(condition)
+  if not condition or not condition.first_signal or not MORE_THAN[condition.comparator] then
+    return false
+  end
+  return condition.second_signal ~= nil or (condition.constant or 0) > 0
+end
+
 --- Returns the step to show, given the one shown so far and what was observed.
 ---@param step integer
 ---@param observed OilChapter8Observation

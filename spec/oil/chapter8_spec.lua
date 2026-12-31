@@ -41,6 +41,23 @@ describe("oil chapter8.advance", function()
   end)
 end)
 
+describe("oil chapter8.holds_back", function()
+  local heavy_oil = { type = "fluid", name = "heavy-oil" }
+
+  it("accepts a condition that waits for more than some amount", function()
+    assert.is_true(chapter8.holds_back({ first_signal = heavy_oil, comparator = ">", constant = 300 }))
+    assert.is_true(chapter8.holds_back({ first_signal = heavy_oil, comparator = "≥", constant = 1000 }))
+    assert.is_true(chapter8.holds_back({ first_signal = heavy_oil, comparator = ">", second_signal = heavy_oil }))
+  end)
+
+  it("waits until the whole condition is chosen", function()
+    assert.is_false(chapter8.holds_back(nil))
+    assert.is_false(chapter8.holds_back({ comparator = ">", constant = 300 }))
+    assert.is_false(chapter8.holds_back({ first_signal = heavy_oil, comparator = "<", constant = 0 }))
+    assert.is_false(chapter8.holds_back({ first_signal = heavy_oil, comparator = ">", constant = 0 }))
+  end)
+end)
+
 describe("oil chapter8.hint", function()
   it("tells to wait for the research that a goal needs", function()
     assert.are.equal("lubricant-research", chapter8.hint("lubricant", state({ lubricant_done = false })))
