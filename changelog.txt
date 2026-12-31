@@ -1,4 +1,8 @@
 ---------------------------------------------------------------------------------------------------
+Version: Unreleased
+  Features:
+    - Added First Refinery, a second tutorial that continues from First Factory: from crude oil to chemical science packs
+---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-29
   Changes:
