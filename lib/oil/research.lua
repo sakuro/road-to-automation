@@ -42,7 +42,8 @@ local OFFERED_AFTER = {
   lubricant = "advanced-oil-processing",
   ["electric-engine"] = "lubricant",
   ["circuit-network"] = "advanced-oil-processing",
-  battery = "advanced-oil-processing",
+  -- No chapter uses batteries, so they wait until the player has the rest.
+  battery = "electric-engine",
   robotics = "battery",
 }
 
