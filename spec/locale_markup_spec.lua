@@ -65,9 +65,30 @@ describe("locale_markup.format", function()
       ["chapter1-goal-plates"] = "__ITEM__iron-plate__を作り、取り出す。\\n炉、箱",
     }, "ja")
     assert.are.equal(
-      IRON .. "を作り、[color=white][/color]取り出す。\\n炉、箱",
+      IRON .. "を[color=white][/color]作り、[color=white][/color]取り出す。\\n炉、箱",
       texts["chapter1-goal-plates"]
     )
+  end)
+
+  it("keeps a particle or a closing bracket on the line of the name", function()
+    local BREAK = "[color=white][/color]"
+    local cases = {
+      { "__ITEM__iron-plate__を作る", "を" .. BREAK .. "作る" },
+      { "__ITEM__iron-plate__には入れる", "には" .. BREAK .. "入れる" },
+      { "__ITEM__iron-plate__でもう一度焼く", "で" .. BREAK .. "もう一度焼く" },
+      { "__ITEM__iron-plate__」を選ぶ", "」を" .. BREAK .. "選ぶ" },
+      { "__ITEM__iron-plate__」が終わる", "」が" .. BREAK .. "終わる" },
+      { "__ITEM__iron-plate__です。", "です。" },
+      { "__ITEM__iron-plate__は、作る", "は、" .. BREAK .. "作る" },
+    }
+    for _, case in ipairs(cases) do
+      local texts = format({ ["chapter1-goal-plates"] = case[1] }, "ja")
+      assert.are.equal(IRON .. case[2], texts["chapter1-goal-plates"])
+    end
+    local texts = format({ ["chapter1-goal-mine"] = "__CONTROL__mine__を押す" }, "ja")
+    assert.are.equal("__CONTROL__mine__を" .. BREAK .. "押す", texts["chapter1-goal-mine"])
+    texts = format({ ["chapter1-goal-mine"] = "印（[img=utility/x]）が出る" }, "ja")
+    assert.are.equal("印（[img=utility/x]）が" .. BREAK .. "出る", texts["chapter1-goal-mine"])
   end)
 
   for _, language in ipairs({ "en", "ja" }) do

@@ -10,7 +10,8 @@
 -- - Names of items, entities, fluids, and technologies are amber.
 -- - The first mention in the heading of a window, and the first one in its body, has the
 --   icon in front. The body is the reason, the how, and the hint, in this order.
--- - In Japanese, a break tag follows each 、 and 。 inside of a line that has other tags.
+-- - In Japanese, a break tag follows each 、 and 。 inside of a line that has other tags,
+--   and the closing bracket and particle right after a name, a key, or a picture.
 --   The game moves everything between two tags to the next line when it does not fit
 --   into the rest of the current one, which leaves short lines after the names.
 --
@@ -46,6 +47,40 @@ local HINT_STEPS = {
   ["oil-chapter8-hint-electric-engine-research"] = { "electric-engine" },
   ["oil-chapter8-hint-circuit-network-research"] = { "control" },
   ["oil-chapter8-hint-gas-full"] = { "lubricant", "electric-engine", "control" },
+}
+
+-- What stays on the line of the name or key in front of it. The first match counts.
+local PARTICLES = {
+  "だけでは",
+  "だけなら",
+  "どうし",
+  "とも",
+  "として",
+  "という",
+  "からは",
+  "からも",
+  "です",
+  "には",
+  "では",
+  "とは",
+  "への",
+  "での",
+  "から",
+  "まで",
+  "より",
+  "だけ",
+  "にも",
+  "でも",
+  "を",
+  "に",
+  "は",
+  "が",
+  "の",
+  "で",
+  "と",
+  "も",
+  "や",
+  "へ",
 }
 
 -- Texts that are drawn outside of a window or that list raw icons on purpose.
@@ -111,6 +146,36 @@ local function color_names(text, seen)
   end
 end
 
+-- Whether the text goes on in the same piece. Another tag or a key name ends it by itself.
+local function goes_on(rest)
+  return rest ~= "" and not rest:find("^%[") and not rest:find("^__CONTROL__")
+end
+
+local function particle_at(text, position)
+  for _, particle in ipairs(PARTICLES) do
+    if text:sub(position, position + #particle - 1) == particle then
+      -- でもう一度 is not でも.
+      local is_other_word = particle:find("も$") and text:find("^う", position + #particle)
+      if not is_other_word then
+        return particle
+      end
+    end
+  end
+  return ""
+end
+
+-- Puts a break behind the closing bracket and the particle at the start of a text.
+local function break_after_particle(text)
+  local bracket = text:match("^」") or text:match("^）") or ""
+  local ending = bracket .. particle_at(text, #bracket + 1)
+  local rest = text:sub(#ending + 1)
+  local is_punctuated = rest:find("^、") or rest:find("^。") or rest:find("^」")
+  if ending == "" or is_punctuated or not goes_on(rest) then
+    return text
+  end
+  return ending .. BREAK .. rest
+end
+
 local function add_breaks(text)
   local function mark(line)
     if not (line:find("%[%a+=") or line:find("__CONTROL__", 1, true)) then
@@ -118,10 +183,12 @@ local function add_breaks(text)
     end
     for _, sign in ipairs({ "、", "。" }) do
       line = line:gsub(sign .. "()", function(after)
-        local rest = line:sub(after)
-        -- Another tag or a key name ends the piece of text by itself.
-        local is_needed = rest ~= "" and not rest:find("^%[") and not rest:find("^__CONTROL__")
-        return is_needed and sign .. BREAK or nil
+        return goes_on(line:sub(after)) and sign .. BREAK or nil
+      end)
+    end
+    for _, ending in ipairs({ "__%[/color%]", "__CONTROL__[%w-]+__", "%[img=[^%]]+%]" }) do
+      line = line:gsub("(" .. ending .. ")([^%[_]+)", function(name, rest)
+        return name .. break_after_particle(rest)
       end)
     end
     return line
