@@ -493,6 +493,8 @@ local function update()
     -- A new goal takes over from whatever the player was reading.
     storage.viewed = {}
     start_step()
+    -- The new goal counts from now on, not from where the last one started.
+    observed = observe()
   end
   -- The window follows the introduction instead of appearing along with it.
   if storage.window_pending then
