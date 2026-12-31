@@ -567,24 +567,57 @@ end
 -- Marks a place on the map. A tag needs its chunk to be charted, which takes a few
 -- ticks, so this is repeated until it works.
 local function mark_place(place)
-  if not storage.marked[place.name] then
+  if not storage.tags[place.name] then
     local position = places.center(place)
-    local tag = game.forces.player.add_chart_tag(game.surfaces[1], { position = position, icon = place.icon })
-    storage.marked[place.name] = tag ~= nil or nil
+    storage.tags[place.name] =
+      game.forces.player.add_chart_tag(game.surfaces[1], { position = position, icon = place.icon })
   end
 end
 
-local function mark_places()
+-- Shows every player the way to a marked place, with an arrow at the edge of the
+-- screen. A pin that the player removed is kept as invalid and not added again.
+local function pin_place(place)
+  local tag = storage.tags[place.name]
+  if not tag or not tag.valid then
+    return
+  end
+  for _, player in pairs(game.connected_players) do
+    local pins = storage.pins[player.index] or {}
+    storage.pins[player.index] = pins
+    pins[place.name] = pins[place.name] or player.add_pin({ chart_tag = tag })
+  end
+end
+
+-- The tag stays on the map, so that the place can be found again.
+local function unpin_place(place)
+  for _, pins in pairs(storage.pins) do
+    local pin = pins[place.name]
+    if pin and pin.valid then
+      pin.destroy()
+    end
+  end
+end
+
+local function show_way(place, is_needed)
+  mark_place(place)
+  if is_needed then
+    pin_place(place)
+  else
+    unpin_place(place)
+  end
+end
+
+local function show_tour()
   for _, place in ipairs(places.LIST) do
-    mark_place(place)
+    show_way(place, not storage.visited[place.name])
   end
 end
 
 local function show_oil_field()
-  if not storage.marked[places.OIL_FIELD.name] then
+  if not storage.tags[places.OIL_FIELD.name] then
     game.forces.player.chart(game.surfaces[1], WEST)
-    mark_place(places.OIL_FIELD)
   end
+  show_way(places.OIL_FIELD, is_at(chapter4, "pumpjack"))
 end
 
 local function is_researched(name)
@@ -639,7 +672,7 @@ local function find_stopped_drills()
       })
       local closest = surface.get_closest(drill.position, ores)
       if closest then
-        stopped[#stopped + 1] = { ore = closest.name, position = drill.position, name = drill.localised_name }
+        stopped[#stopped + 1] = { ore = closest.name, position = drill.position, entity = drill }
       end
     end
   end
@@ -653,7 +686,16 @@ local function tell_stopped_drills()
   for _, drill in ipairs(depletion.news(find_stopped_drills(), storage.depletion_told)) do
     storage.depletion_told[drill.ore] = true
     local link = string.format("[gps=%.1f,%.1f]", drill.position.x, drill.position.y)
-    game.print({ "road-to-automation.oil-depletion", drill.name, { "entity-name." .. drill.ore }, link })
+    game.print({
+      "road-to-automation.oil-depletion",
+      drill.entity.localised_name,
+      { "entity-name." .. drill.ore },
+      link,
+    })
+    -- The game removes the pin together with the drill.
+    for _, player in pairs(game.connected_players) do
+      player.add_pin({ entity = drill.entity })
+    end
   end
 end
 
@@ -666,8 +708,8 @@ end
 local function update()
   if is_touring() then
     show_alt_mode()
-    mark_places()
     record_visits()
+    show_tour()
   elseif progress.CHAPTERS[storage.chapter] == chapter4 then
     show_oil_field()
   end
@@ -772,7 +814,8 @@ script.on_init(function()
   storage.viewed = {}
   storage.seen = {}
   storage.visited = {}
-  storage.marked = {}
+  storage.tags = {}
+  storage.pins = {}
   storage.alt_mode_shown = {}
   storage.hidden_research = {}
   prepare_world()
