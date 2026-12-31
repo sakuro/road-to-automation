@@ -9,7 +9,6 @@ local chapter5 = require("lib.oil.chapter5")
 local chapter6 = require("lib.oil.chapter6")
 local chapter7 = require("lib.oil.chapter7")
 local chapter8 = require("lib.oil.chapter8")
-local depletion = require("lib.oil.depletion")
 local entity_state = require("lib.entity-state")
 local finish = require("lib.oil.finish")
 local goal_line = require("lib.goal-line")
@@ -44,6 +43,9 @@ local FACTORY = { { -48, -42 }, { 104, 72 } }
 local WEST = { { -140, -42 }, { -48, 72 } }
 
 local TICKS_PER_MINUTE = 3600
+
+-- How far from a stopped drill to look for the rest of its ore patch.
+local ORE_SEARCH_RADIUS = 15
 
 -- Before dawn, so that the first goals fall into the bright hours.
 local START_TIME = 0.70
@@ -687,45 +689,43 @@ local function show_alt_mode()
   end
 end
 
--- The drills that have no ore left, while there is more of it close by. A drill does
--- not say what it used to mine, so the closest ore tells.
-local function find_stopped_drills()
+-- Returns a drill that has no ore left, and the ore that is still close by. A drill
+-- does not say what it used to mine, so the closest ore tells.
+local function find_depleted_drill()
   local surface = game.surfaces[1]
-  local stopped = {}
   for _, drill in ipairs(surface.find_entities_filtered({ type = "mining-drill", force = game.forces.player })) do
     if drill.status == defines.entity_status.no_minable_resources then
       local ores = surface.find_entities_filtered({
         type = "resource",
         position = drill.position,
-        radius = depletion.SEARCH_RADIUS,
+        radius = ORE_SEARCH_RADIUS,
       })
       local closest = surface.get_closest(drill.position, ores)
       if closest then
-        stopped[#stopped + 1] = { ore = closest.name, position = drill.position, entity = drill }
+        return drill, closest
       end
     end
   end
-  return stopped
+  return nil
 end
 
--- Goes to the chat, since it has nothing to do with the goal in the window.
-local function tell_stopped_drills()
-  -- Missing from saves made before this was added.
-  storage.depletion_told = storage.depletion_told or {}
-  for _, drill in ipairs(depletion.news(find_stopped_drills(), storage.depletion_told)) do
-    storage.depletion_told[drill.ore] = true
-    local link = string.format("[gps=%.1f,%.1f]", drill.position.x, drill.position.y)
-    game.print({
-      "road-to-automation.oil-depletion",
-      drill.entity.localised_name,
-      { "entity-name." .. drill.ore },
-      link,
-    })
-    -- The game removes the pin together with the drill.
-    local name = { "road-to-automation.oil-depleted-drill", drill.entity.localised_name, drill.entity.name }
-    for _, player in pairs(game.connected_players) do
-      add_named_pin(player, { entity = drill.entity }, name)
-    end
+-- Only for the first drill, which is enough to learn how to move one. Goes to the
+-- chat, since it has nothing to do with the goal in the window.
+local function tell_first_depletion()
+  if storage.depletion_shown then
+    return
+  end
+  local drill, ore = find_depleted_drill()
+  if not drill then
+    return
+  end
+  storage.depletion_shown = true
+  local link = string.format("[gps=%.1f,%.1f]", drill.position.x, drill.position.y)
+  game.print({ "road-to-automation.oil-depletion", drill.localised_name, ore.localised_name, link })
+  -- The game removes the pin together with the drill.
+  local name = { "road-to-automation.oil-depleted-drill", drill.localised_name, drill.name }
+  for _, player in pairs(game.connected_players) do
+    add_named_pin(player, { entity = drill }, name)
   end
 end
 
@@ -765,7 +765,7 @@ local function update()
   if storage.window_pending then
     return
   end
-  tell_stopped_drills()
+  tell_first_depletion()
   for _, player in pairs(game.players) do
     render(player, observed)
   end
