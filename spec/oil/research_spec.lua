@@ -50,6 +50,11 @@ describe("oil research.is_offered", function()
     assert.is_false(research.is_offered("robotics", researched("advanced-oil-processing")))
     assert.is_true(research.is_offered("robotics", researched("battery")))
     assert.are.equal(0, research.head_start("robotics"))
+    for _, name in ipairs({ "construction-robotics", "logistic-robotics" }) do
+      assert.is_false(research.is_offered(name, researched("battery")))
+      assert.is_true(research.is_offered(name, researched("robotics")))
+      assert.are.equal(0, research.head_start(name))
+    end
   end)
 
   it("does not offer anything else", function()

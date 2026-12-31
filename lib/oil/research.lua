@@ -45,6 +45,8 @@ local OFFERED_AFTER = {
   -- No chapter uses batteries, so they wait until the player has the rest.
   battery = "electric-engine",
   robotics = "battery",
+  ["construction-robotics"] = "robotics",
+  ["logistic-robotics"] = "robotics",
 }
 
 -- The labs of the ready-made factory would take hours for all of them.
@@ -58,8 +60,8 @@ local HEAD_START = {
   ["electric-engine"] = 0.6,
   ["circuit-network"] = 0.6,
   battery = 0.6,
-  -- Robotics starts from nothing: while it goes on, the science packs use petroleum
-  -- gas, without which the refinery of chapter 8 would stop.
+  -- Robotics and what follows start from nothing: while they go on, the science packs
+  -- use petroleum gas, without which the refinery of chapter 8 would stop.
 }
 
 --- Tells whether a technology that is not finished can be chosen.
