@@ -9,6 +9,7 @@ local WIDTH = 480
 ---@class GoalContent
 ---@field title LocalisedString
 ---@field goal LocalisedString
+---@field reason_is_heading boolean? whether the reason is a heading of the text below it
 ---@field reason LocalisedString
 ---@field how LocalisedString
 ---@field has_previous boolean
@@ -26,6 +27,12 @@ local TRAVEL = NAME .. "-travel"
 local RESET = NAME .. "-reset"
 local NEXT_EXERCISE = NAME .. "-next-exercise"
 local RAID = NAME .. "-raid"
+
+local TEXT_MARGIN = 8
+
+-- Takes back the spacing of the flow, so that the text follows its heading like the
+-- headings inside of the text.
+local HEADING_MARGIN = -4
 
 local function add_button(titlebar, name, sprite, tooltip)
   titlebar.add({
@@ -67,7 +74,6 @@ local function create(player)
     local label = details.add({ type = "label", name = name })
     label.style.single_line = false
   end
-  details.how.style.top_margin = 8
   local start = details.add({
     type = "button",
     name = NEXT_CHAPTER,
@@ -114,6 +120,7 @@ function goal_panel.show(player, content)
   frame.body.style.width = WIDTH
   frame.body.heading.style.width = WIDTH
   frame.body.details.style.width = WIDTH
+  frame.body.details.how.style.top_margin = content.reason_is_heading and HEADING_MARGIN or TEXT_MARGIN
   frame.titlebar.title.caption = content.title
   frame.titlebar[PREVIOUS].enabled = content.has_previous
   frame.titlebar[NEXT].enabled = content.has_next
