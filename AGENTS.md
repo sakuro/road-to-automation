@@ -112,6 +112,7 @@ Factorio 2.1, base game only. The official expansions may be active, but the tut
 - Write every string in both `en` and `ja`.
 - Use the in-game names of items and technologies, in both languages and in the documents. Science packs are "automation science pack" / 「自動化サイエンスパック」 and so on, not "red science" / 「赤サイエンス」.
 - In Japanese, a furnace is 「炉」 and the `production` tab is 「完成品」.
+- Names in the goal window have a color, and an icon at the first mention. After changing a text, run `lua tools/locale_markup.lua --write locale/*/road-to-automation.cfg`; the rules are at the top of that file.
 - Do not write key names or crafting-tab names literally. Use `__CONTROL__...__` and `[item-group=...]` so they match the player's settings and language.
 - Show one goal at a time, with a few words on why it matters. No story.
 

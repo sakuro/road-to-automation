@@ -1,0 +1,79 @@
+local markup = require("tools.locale_markup")
+
+local IRON = "[color=255,200,100][item=iron-plate]__ITEM__iron-plate__[/color]"
+local BARE_IRON = "[color=255,200,100]__ITEM__iron-plate__[/color]"
+
+local function format(texts, language)
+  return markup.format(texts, language or "en")
+end
+
+describe("locale_markup.format", function()
+  it("shows the icon at the first mention in the heading and in the body", function()
+    local texts = format({
+      ["chapter1-goal-plates"] = "Make __ITEM__iron-plate__",
+      ["chapter1-reason-plates"] = "Use __ITEM__iron-plate__",
+      ["chapter1-how-plates"] = "Take __ITEM__iron-plate__",
+    })
+    assert.are.equal("Make " .. IRON, texts["chapter1-goal-plates"])
+    assert.are.equal("Use " .. IRON, texts["chapter1-reason-plates"])
+    assert.are.equal("Take " .. BARE_IRON, texts["chapter1-how-plates"])
+  end)
+
+  it("replaces older markup", function()
+    local texts = format({
+      ["chapter1-goal-plates"] = "[color=white][item=iron-plate]__ITEM__iron-plate__[/color], "
+        .. "[item=iron-plate]__ITEM__iron-plate__",
+    })
+    assert.are.equal(IRON .. ", " .. BARE_IRON, texts["chapter1-goal-plates"])
+  end)
+
+  it("removes the icon of a written name that is not the first one", function()
+    local plates = "[color=255,200,100][item=iron-plate]iron plates[/color]"
+    local texts = format({ ["chapter1-goal-plates"] = plates .. " and " .. plates })
+    assert.are.equal(plates .. " and [color=255,200,100]iron plates[/color]", texts["chapter1-goal-plates"])
+  end)
+
+  it("treats a retry as an alternative to the first text", function()
+    local texts = format({
+      ["chapter9-reason-walls"] = "Walls",
+      ["chapter9-how-walls"] = "Take __ITEM__iron-plate__",
+      ["chapter9-how-walls-retry"] = "Again __ITEM__iron-plate__",
+    })
+    assert.are.equal("Take " .. IRON, texts["chapter9-how-walls"])
+    assert.are.equal("Again " .. IRON, texts["chapter9-how-walls-retry"])
+  end)
+
+  it("continues the body in a hint, unless a goal without the name can come before it", function()
+    local texts = {
+      ["oil-chapter7-hint-gas-full"] = "Take __ITEM__iron-plate__",
+    }
+    for _, step in ipairs({ "advanced-oil", "heavy-cracking", "light-cracking" }) do
+      texts["oil-chapter7-reason-" .. step] = "Use __ITEM__iron-plate__"
+    end
+    assert.are.equal("Take " .. BARE_IRON, format(texts)["oil-chapter7-hint-gas-full"])
+    texts["oil-chapter7-reason-heavy-cracking"] = "Nothing"
+    assert.are.equal("Take " .. IRON, format(texts)["oil-chapter7-hint-gas-full"])
+  end)
+
+  it("takes the mark of a list entry as the icon", function()
+    local texts = format({ ["oil-place-labs"] = "[item=lab] __ENTITY__lab__" })
+    assert.are.equal("[item=lab] [color=255,200,100]__ENTITY__lab__[/color]", texts["oil-place-labs"])
+  end)
+
+  it("lets Japanese lines with other tags break after punctuation", function()
+    local texts = format({
+      ["chapter1-goal-plates"] = "__ITEM__iron-plate__を作り、取り出す。\\n炉、箱",
+    }, "ja")
+    assert.are.equal(
+      IRON .. "を作り、[color=white][/color]取り出す。\\n炉、箱",
+      texts["chapter1-goal-plates"]
+    )
+  end)
+
+  for _, language in ipairs({ "en", "ja" }) do
+    it("finds nothing to change in the texts of the mod: " .. language, function()
+      local _, texts = markup.read("locale/" .. language .. "/road-to-automation.cfg")
+      assert.are.same(texts, format(texts, language))
+    end)
+  end
+end)
