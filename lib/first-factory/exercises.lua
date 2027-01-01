@@ -138,14 +138,15 @@ local function build_shortage(surface)
   end
 end
 
--- Three machines make 18 packs a minute, and one furnace smelts copper for just
--- as many. More machines alone or a furnace alone does not help.
+-- One furnace smelts copper for 18 packs a minute, and the four machines could
+-- make 24. Another machine alone does not help, and a furnace alone falls short
+-- of the goal.
 local function build_slow(surface)
   local direction = defines.direction
   local build = builder(surface)
-  belts(build, -10, 13, 0)
+  local supply = belts(build, -9, 13, 0)
   belts(build, -1, 14, -6)
-  belts(build, -11, -2, 5)
+  local ore = belts(build, -11, -2, 5)
   stocked_chest(build, -9, -2, { ["iron-gear-wheel"] = 1500 })
   build("inserter", -9, -1, direction.north)
   stocked_chest(build, -13, 5, { ["copper-ore"] = 800 })
@@ -153,14 +154,20 @@ local function build_slow(surface)
   build("inserter", -6, 4, direction.south)
   local furnace = surface.create_entity({ name = "stone-furnace", position = { -5, 3 }, force = "player" })
   furnace.insert({ name = "coal", count = 50 })
+  furnace.insert({ name = "copper-ore", count = 2 })
   build("inserter", -6, 1, direction.south)
-  for _, x in ipairs({ 0, 3, 6 }) do
+  for _, x in ipairs({ 0, 3, 6, 9 }) do
     build("inserter", x, -1, direction.south)
-    pack_machine(build, x, -3)
+    pack_machine(build, x, -3).insert({ name = "iron-gear-wheel", count = 2 })
     build("inserter", x, -5, direction.south)
   end
   build("inserter", 15, -6, direction.west)
   build("wooden-chest", 16, -6)
+  -- As the line looks after a few minutes: what waits before the furnace shows
+  -- where it is slow. The copper lane stays empty, since copper in stock would
+  -- meet the goal without a second furnace.
+  fill_lane(supply, 2, "iron-gear-wheel")
+  fill_lane(ore, 2, "copper-ore")
 end
 
 --- The exercises by the name of the goal that shows them.
@@ -194,9 +201,9 @@ exercises.BY_NAME = {
   },
   slow = {
     supplies = {
-      { name = "assembling-machine-1", count = 2 },
+      { name = "assembling-machine-1", count = 1 },
       { name = "stone-furnace", count = 1 },
-      { name = "inserter", count = 6 },
+      { name = "inserter", count = 4 },
       { name = "transport-belt", count = 5 },
       -- About 37 minutes in one furnace: running out of fuel would look like
       -- another slow step.
