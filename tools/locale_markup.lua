@@ -15,6 +15,9 @@
 --   and the closing bracket and particle right after a name, a key, or a picture.
 --   The game moves everything between two tags to the next line when it does not fit
 --   into the rest of the current one, which leaves short lines after the names.
+-- - Names of recipes are amber too. The game has no __RECIPE__, so the code passes the name
+--   as a parameter. It is recognized by the icon in front, which is written by hand:
+--   [recipe=basic-oil-processing]__1__
 --
 -- Names are inserted with __ITEM__ and the like, in English too, although they then stay
 -- capitalized and singular. A colored name that is written out is an error.
@@ -106,6 +109,7 @@ local function strip(text)
   local function bare(kind, name)
     return ICON_TYPES[kind] and ("__%s__%s__"):format(kind, name) or nil
   end
+  text = text:gsub("%[color=[^%]]*%](%[recipe=[^%]]*%]__%d__)%[/color%]", "%1")
   text = text:gsub("%[color=[^%]]*%]%[%l+=[^%]]*%]__(%u+)__([%w-]+)__%[/color%]", bare)
   text = text:gsub("%[color=[^%]]*%]__(%u+)__([%w-]+)__%[/color%]", bare)
   return (text:gsub("%[%l+=[^%]]*%]__(%u+)__([%w-]+)__", bare))
@@ -140,6 +144,10 @@ local function color_names(text, seen)
       return table.concat(result)
     end
   end
+end
+
+local function color_recipes(text)
+  return (text:gsub("%[recipe=[^%]]*%]__%d__", AMBER .. "%0" .. CLOSE))
 end
 
 -- Whether the text goes on in the same piece. Another tag or a key name ends it by itself.
@@ -227,7 +235,7 @@ function markup.format(texts, language)
   local function put(key, seen)
     local bare = strip(texts[key])
     assert(not bare:find(AMBER, 1, true), key .. " has a name that is written out")
-    local text = color_names(bare, seen)
+    local text = color_recipes(color_names(bare, seen))
     result[key] = language == "ja" and add_breaks(text) or text
   end
 
