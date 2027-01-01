@@ -49,6 +49,10 @@ describe("oil chapter4.hint", function()
     assert.are.equal("bricks", chapter4.hint("refinery", state({ step_minutes = late })))
   end)
 
+  it("keeps the way to make stone bricks for reading the goal again", function()
+    assert.are.equal("bricks", chapter4.LASTING_HINTS.refinery)
+  end)
+
   it("has nothing to say about the last goal", function()
     assert.is_nil(chapter4.hint("petroleum", state({ step_minutes = 60 })))
   end)

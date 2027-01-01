@@ -14,6 +14,7 @@ local entity_state = require("lib.entity-state")
 local finish = require("lib.first-refinery.finish")
 local goal_line = require("lib.goal-line")
 local goal_panel = require("lib.goal-panel")
+local hint_news = require("lib.first-refinery.hint-news")
 local parts_store = require("lib.first-refinery.parts-store")
 local pins = require("lib.pins")
 local places = require("lib.first-refinery.places")
@@ -518,10 +519,14 @@ local function current_hint(chapter, key, observed)
   return find_hint and find_hint(key, observed) or nil
 end
 
--- The text about how to reach a goal, with the hint that is needed right now.
-local function how_with_hint(chapter, prefix, key, observed)
+-- The name of the hint that helps even after the goal is met, or nil.
+local function lasting_hint(chapter, key)
+  local hints = progress.CHAPTERS[chapter].LASTING_HINTS
+  return hints and hints[key]
+end
+
+local function how_with_hint(chapter, prefix, key, hint)
   local text = how(chapter, prefix, key)
-  local hint = current_hint(chapter, key, observed)
   if hint then
     return { "", text, "\n\n", { prefix .. "hint-" .. hint } }
   end
@@ -554,6 +559,12 @@ local function render(player, observed)
   local steps = progress.CHAPTERS[chapter]
   local key = steps.STEPS[step] or "done"
   local prefix = "road-to-automation." .. progress.key(chapter) .. "-"
+  local hint
+  if position == reached_position() then
+    hint = current_hint(chapter, key, observed)
+  else
+    hint = lasting_hint(chapter, key)
+  end
 
   goal_panel.show(player, {
     title = { prefix .. "title", title_part(step, steps.DONE - 1) },
@@ -561,7 +572,7 @@ local function render(player, observed)
     reason = { prefix .. "reason-" .. key },
     -- The last page says something there instead.
     reason_is_heading = key == "done" and progress.CHAPTERS[chapter] ~= finish,
-    how = position == reached_position() and how_with_hint(chapter, prefix, key, observed) or how(chapter, prefix, key),
+    how = how_with_hint(chapter, prefix, key, hint),
     sections = key == "done" and summary.texts(progress.key(chapter)) or nil,
     has_previous = position > 1,
     has_next = position < reached_position(),
@@ -707,6 +718,22 @@ end
 local function start_step()
   storage.step_tick = game.tick
   storage.step_petroleum = count_made_petroleum()
+  storage.told_hints = nil
+end
+
+-- The window grows without a sound, so a hint that is added later is easy to miss.
+local function tell_new_hint(hint)
+  if hint_news.is_news(storage.told_hints, hint) then
+    game.print({ "road-to-automation.hint-added" }, {
+      sound = defines.print_sound.always,
+      sound_path = "utility/new_objective",
+      skip = defines.print_skip.never,
+    })
+  end
+  storage.told_hints = storage.told_hints or {}
+  if hint then
+    storage.told_hints[hint] = true
+  end
 end
 
 local function update()
@@ -738,7 +765,9 @@ local function update()
     return
   end
   tell_first_depletion()
-  pins.follow(shown_goal(observed))
+  local goal = shown_goal(observed)
+  tell_new_hint(goal.hint)
+  pins.follow(goal)
   for _, player in pairs(game.players) do
     render(player, observed)
   end

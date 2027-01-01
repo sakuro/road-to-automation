@@ -19,6 +19,10 @@ chapter4.LOCALE_PREFIX = "oil-chapter4"
 --- game lets the player craft an oil refinery only after crude oil was pumped.
 chapter4.STEPS = { "pumpjack", "refinery", "petroleum" }
 
+--- The hints that still help after their goal is met, by the name of the goal. They
+--- are shown whenever the player reads that goal again.
+chapter4.LASTING_HINTS = { refinery = "bricks" }
+
 --- Step number that stands for a completed chapter.
 chapter4.DONE = #chapter4.STEPS + 1
 
