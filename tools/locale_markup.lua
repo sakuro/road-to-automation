@@ -9,7 +9,8 @@
 -- The rules:
 -- - Names of items, entities, fluids, and technologies are amber.
 -- - The first mention in the heading of a window, and the first one in its body, has the
---   icon in front. The body is the reason, the how, and the hint, in this order.
+--   icon in front. The body is the reason, the how, and the hint or the sections of a
+--   summary, in this order.
 -- - In Japanese, a break tag follows each 、 and 。 inside of a line that has other tags,
 --   and the closing bracket and particle right after a name, a key, or a picture.
 --   The game moves everything between two tags to the next line when it does not fit
@@ -17,6 +18,8 @@
 --
 -- Names are inserted with __ITEM__ and the like, in English too, although they then stay
 -- capitalized and singular. A colored name that is written out is an error.
+local summary = require("lib.summary")
+
 local markup = {}
 
 local AMBER = "[color=255,200,100]"
@@ -241,6 +244,9 @@ function markup.format(texts, language)
       if texts[prefix .. "how-" .. step] then
         put(prefix .. "how-" .. step, seen)
       end
+      for _, section in ipairs(step == "done" and summary.SECTIONS[prefix:sub(1, -2)] or {}) do
+        put(prefix .. "section-" .. section, seen)
+      end
       bodies[id] = seen
     end
     return bodies[id]
@@ -268,7 +274,7 @@ function markup.format(texts, language)
         seen[index] = body(chapter, hinted)
       end
       put(key, intersection(seen))
-    elseif not key:find("%-how%-") then
+    elseif not key:find("%-how%-") and not key:find("%-section%-") then
       put(key, {})
     end
   end

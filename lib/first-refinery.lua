@@ -20,6 +20,7 @@ local refusal = require("lib.refusal")
 local research = require("lib.oil.research")
 local spare_gas = require("lib.oil.spare-gas")
 local starting_items = require("lib.oil.starting-items")
+local summary = require("lib.summary")
 
 local progress = goal_line.new({
   chapter1,
@@ -558,6 +559,7 @@ local function render(player, observed)
     -- The last page says something there instead.
     reason_is_heading = key == "done" and progress.CHAPTERS[chapter] ~= finish,
     how = position == reached_position() and how_with_hint(chapter, prefix, key, observed) or how(chapter, prefix, key),
+    sections = key == "done" and summary.texts(progress.key(chapter)) or nil,
     has_previous = position > 1,
     has_next = position < reached_position(),
     next_chapter = position == reached_position() and next_caption(chapter, key, observed) or nil,
