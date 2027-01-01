@@ -52,9 +52,11 @@ local OFFERED_AFTER = {
 -- The labs of the ready-made factory would take hours for all of them.
 local HEAD_START = {
   plastics = 0.6,
-  ["sulfur-processing"] = 0.6,
+  -- More than the others: there is less to build while it goes on.
+  ["sulfur-processing"] = 0.7,
   ["advanced-circuit"] = 0.6,
-  ["chemical-science-pack"] = 0.6,
+  -- Less than the others: building for advanced circuits takes longer than this.
+  ["chemical-science-pack"] = 0.3,
   ["advanced-oil-processing"] = 0.6,
   lubricant = 0.6,
   ["electric-engine"] = 0.6,
