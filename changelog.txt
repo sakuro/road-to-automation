@@ -3,20 +3,12 @@ Version: Unreleased
   Features:
     - Added First Refinery, a second tutorial for players who have finished First Factory: take over a ready-made factory, refine crude oil, and make chemical science packs
   Changes:
-    - Names of items, machines, fluids, and technologies in the goal window have a color of their own, and icons only at the first mention
-    - The goal window stays within the height of the screen: a long text scrolls, and the buttons below it stay in view
-    - Chapter summaries have bold headings, and what you can try next has a heading of its own
+    - The goal window is easier to read: names have a color of their own, icons appear only at the first mention, chapter summaries have headings, and list entries start with a triangle
+    - A long text in the goal window scrolls, and the buttons below it stay in view
     - Places that a goal sends you to, such as ore patches, the lake, and the ends of belts, are pinned, with the name in the list below the minimap
-    - The last goal of chapter 2 of First Factory says where to lay the new belt
-    - The Japanese texts have fewer commas and are easier to read
-    - Warning icons and the button that limits a chest are shown within the sentence instead of in parentheses
-    - The last page of First Factory recommends First Refinery before freeplay
-    - Chapter 5 of First Factory says first what the assembling machines are for
-    - Chapter 6 of First Factory says first what the first electric mining drill and the burner inserter are for
-    - Exercise 3 in chapter 7 of First Factory says that the factory needs more power before telling where to place the steam engine
+    - The texts of First Factory are clearer: more goals say first what they are for, and the Japanese has fewer commas
     - Exercise 4 in chapter 7 of First Factory shows from the start where the line is slow
-    - Chapter 9 of First Factory says first that nothing attacks the factory of the tutorial
-    - List entries in the goal window start with a triangle that is easier to see than the dots
+    - The last page of First Factory recommends First Refinery before freeplay
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-29
