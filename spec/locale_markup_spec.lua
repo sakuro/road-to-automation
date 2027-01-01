@@ -39,6 +39,16 @@ describe("locale_markup.format", function()
     )
   end)
 
+  it("colors the name of a recipe, which is a parameter with an icon", function()
+    local colored = 'Choose "[color=255,200,100][recipe=basic-oil-processing]__1__[/color]", not "__2__"'
+    local texts = format({
+      ["chapter1-goal-plates"] = 'Choose "[recipe=basic-oil-processing]__1__", not "__2__"',
+      ["chapter1-goal-again"] = colored,
+    })
+    assert.are.equal(colored, texts["chapter1-goal-plates"])
+    assert.are.equal(colored, texts["chapter1-goal-again"])
+  end)
+
   it("refuses a name that is written out", function()
     assert.has_error(function()
       format({ ["chapter1-goal-plates"] = "Make [color=255,200,100][item=iron-plate]iron plates[/color]" })
