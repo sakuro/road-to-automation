@@ -54,6 +54,28 @@ waypoints.LIST = {
   },
   { name = "shore", chapter = "chapter3", step = "power", left = -11, top = 30, right = 5, bottom = 36 },
   {
+    name = "coal",
+    chapter = "oil-chapter1",
+    step = "start-factory",
+    resource = "coal",
+    left = 24,
+    top = 52,
+    right = 42,
+    bottom = 69,
+  },
+  -- Two boilers next to each other, either of which will do. The player comes back
+  -- to them with the coal.
+  {
+    name = "boiler",
+    chapter = "oil-chapter1",
+    step = "start-factory",
+    stays = true,
+    left = 22,
+    top = 46,
+    right = 29,
+    bottom = 48,
+  },
+  {
     name = "iron-plate-belt",
     chapter = "oil-chapter1",
     step = "steel",
