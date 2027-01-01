@@ -18,6 +18,8 @@
 -- - Names of recipes are amber too. The game has no __RECIPE__, so the code passes the name
 --   as a parameter. It is recognized by the icon in front, which is written by hand:
 --   [recipe=basic-oil-processing]__1__
+-- - Entries of a list start with ▸, since the usual dots are hard to see, and a no-break
+--   space: after a normal one, a long Japanese entry moves to the next line as a whole.
 --
 -- Names are inserted with __ITEM__ and the like, in English too, although they then stay
 -- capitalized and singular. A colored name that is written out is an error.
@@ -28,6 +30,7 @@ local markup = {}
 local AMBER = "[color=255,200,100]"
 local CLOSE = "[/color]"
 local BREAK = "[color=white][/color]"
+local ENTRY = "▸\194\160" -- followed by a no-break space
 
 local ICON_TYPES = { ITEM = "item", ENTITY = "item", FLUID = "fluid", TECHNOLOGY = "technology" }
 
@@ -204,6 +207,14 @@ local function add_breaks(text)
   return table.concat(lines, "\\n")
 end
 
+-- Replaces the usual dots, and a normal space, in front of the entries of a list.
+local function mark_entries(text)
+  for _, dot in ipairs({ "・", "• ?", "▸ " }) do
+    text = text:gsub("^" .. dot, ENTRY):gsub("(\\n)" .. dot, "%1" .. ENTRY)
+  end
+  return text
+end
+
 local function copy(set)
   local result = {}
   for key in pairs(set) do
@@ -288,7 +299,7 @@ function markup.format(texts, language)
     end
   end
   for key in pairs(texts) do
-    assert(result[key], key .. " belongs to no window")
+    result[key] = mark_entries(assert(result[key], key .. " belongs to no window"))
   end
   return result
 end

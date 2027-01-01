@@ -16,6 +16,7 @@ Version: Unreleased
     - Exercise 3 in chapter 7 of First Factory says that the factory needs more power before telling where to place the steam engine
     - Exercise 4 in chapter 7 of First Factory shows from the start where the line is slow
     - Chapter 9 of First Factory says first that nothing attacks the factory of the tutorial
+    - List entries in the goal window start with a triangle that is easier to see than the dots
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-29
