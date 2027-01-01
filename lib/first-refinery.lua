@@ -104,12 +104,6 @@ local function count_stored(surface, force, item)
   return stored
 end
 
--- Counts the steel in chests, but no more than furnaces made.
-local function count_stored_steel(surface, force)
-  local made = force.get_item_production_statistics(surface).get_input_count("steel-plate")
-  return math.min(count_stored(surface, force, "steel-plate"), made)
-end
-
 -- The production statistics would count what the player crafts by hand too.
 local function count_assembled(surface, force, item)
   local made = 0
@@ -362,6 +356,7 @@ local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
   local assembled_poles = count_assembled(surface, force, "medium-electric-pole")
+  local made_steel = count_made(surface, force, "steel-plate")
   local made_plastic = count_made(surface, force, "plastic-bar")
   local made_sulfur = count_made(surface, force, "sulfur")
   local assembled_science = count_assembled(surface, force, "chemical-science-pack")
@@ -371,7 +366,8 @@ local function observe()
     oil_gathering_chosen = entity_state.research_chosen(force, chapter1.RESEARCH),
     visited_places = count_visited(),
     tour_closed = storage.tour_closed == true,
-    stored_steel = count_stored_steel(surface, force),
+    made_steel = made_steel,
+    stored_steel = math.min(count_stored(surface, force, "steel-plate"), made_steel),
     -- It goes through all belts, so it is left out while it does not matter.
     steel_carried = is_at(chapter2, "steel-line") and is_steel_carried(surface, force),
     assembled_poles = assembled_poles,
@@ -699,7 +695,12 @@ end
 -- The goal that the players are at, whatever they are reading.
 local function shown_goal(observed)
   local step = progress.CHAPTERS[storage.chapter].STEPS[storage.step] or "done"
-  return { chapter = progress.key(storage.chapter), step = step, hint = current_hint(storage.chapter, step, observed) }
+  return {
+    chapter = progress.key(storage.chapter),
+    step = step,
+    hint = current_hint(storage.chapter, step, observed),
+    made = { ["steel-plate"] = observed.made_steel },
+  }
 end
 
 -- Notes what the goal that is shown now is measured from.

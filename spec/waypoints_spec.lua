@@ -50,6 +50,14 @@ describe("waypoints", function()
     assert.is_true(waypoints.is_meant(stone, { chapter = "oil-chapter4", step = "refinery", hint = "bricks" }))
   end)
 
+  it("end with the first product, before the goal is met", function()
+    local belt = find("oil-chapter1", "coal-belt")
+    local goal = { chapter = "oil-chapter1", step = "steel", made = { ["steel-plate"] = 0 } }
+    assert.is_true(waypoints.is_meant(belt, goal))
+    goal.made["steel-plate"] = 1
+    assert.is_false(waypoints.is_meant(belt, goal))
+  end)
+
   it("are found on arrival, except for those that are easy to lose again", function()
     assert.is_true(waypoints.is_found(find("chapter1", "coal"), { x = 10, y = 0 }))
     assert.is_false(waypoints.is_found(find("chapter1", "coal"), { x = 0, y = 0 }))

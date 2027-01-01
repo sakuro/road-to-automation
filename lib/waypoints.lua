@@ -10,12 +10,14 @@ local waypoints = {}
 ---@field step string the goal that needs the place
 ---@field hint string? shown only together with this hint of the goal
 ---@field resource string? the ore whose patch is meant
+---@field product string? no longer needed once the first of this item has been made
 ---@field stays boolean? for places that are easy to lose again: shown until the goal is met
 
 ---@class ShownGoal
 ---@field chapter string the key of the chapter
 ---@field step string
 ---@field hint string? the hint below the goal
+---@field made table<string, integer>? how many of an item have been made
 
 --- All places of both scenarios.
 ---@type Waypoint[]
@@ -55,6 +57,7 @@ waypoints.LIST = {
     name = "iron-plate-belt",
     chapter = "oil-chapter1",
     step = "steel",
+    product = "steel-plate",
     stays = true,
     left = 73,
     top = -14,
@@ -65,6 +68,7 @@ waypoints.LIST = {
     name = "coal-belt",
     chapter = "oil-chapter1",
     step = "steel",
+    product = "steel-plate",
     stays = true,
     left = 74,
     top = 6,
@@ -101,6 +105,9 @@ waypoints.LIST = {
 ---@param goal ShownGoal
 ---@return boolean
 function waypoints.is_meant(waypoint, goal)
+  if waypoint.product and goal.made and (goal.made[waypoint.product] or 0) > 0 then
+    return false
+  end
   return waypoint.chapter == goal.chapter
     and waypoint.step == goal.step
     and (waypoint.hint == nil or waypoint.hint == goal.hint)
