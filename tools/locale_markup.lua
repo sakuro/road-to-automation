@@ -15,9 +15,8 @@
 --   The game moves everything between two tags to the next line when it does not fit
 --   into the rest of the current one, which leaves short lines after the names.
 --
--- A name that is written out instead of inserted, such as an English plural, cannot be
--- recognized. Color it by hand, with the icon; the icon is removed where it is not the
--- first one.
+-- Names are inserted with __ITEM__ and the like, in English too, although they then stay
+-- capitalized and singular. A colored name that is written out is an error.
 local markup = {}
 
 local AMBER = "[color=255,200,100]"
@@ -26,10 +25,11 @@ local BREAK = "[color=white][/color]"
 
 local ICON_TYPES = { ITEM = "item", ENTITY = "item", FLUID = "fluid", TECHNOLOGY = "technology" }
 
--- Names whose icon is not that of an item with the same name.
+-- Names whose icon is not that of an item with the same name. Crude oil in the ground is
+-- an entity; as a material it is a fluid.
 local ICONS = {
-  ["red-wire"] = "[shortcut=give-red-wire]",
-  ["crude-oil"] = "[entity=crude-oil]",
+  ["__ITEM__red-wire__"] = "[shortcut=give-red-wire]",
+  ["__ENTITY__crude-oil__"] = "[entity=crude-oil]",
 }
 
 -- The goals below which a hint can appear.
@@ -94,7 +94,7 @@ local function is_marked_up(key)
 end
 
 local function icon_of(kind, name)
-  return ICONS[name] or ("[%s=%s]"):format(ICON_TYPES[kind], name)
+  return ICONS[("__%s__%s__"):format(kind, name)] or ("[%s=%s]"):format(ICON_TYPES[kind], name)
 end
 
 local function strip(text)
@@ -121,17 +121,9 @@ local function color_names(text, seen)
     while name_start and not ICON_TYPES[kind] do
       name_start, name_end, kind, name = text:find("__(%u+)__([%w-]+)__", name_end + 1)
     end
-    local word_start, word_end, icon, word =
-      text:find("%[color=255,200,100%](%[%l+=[^%]]*%])([^%[%]]+)%[/color%]", position)
-    if word_start and (not name_start or word_start < name_start) then
-      local before = text:sub(position, word_start - 1)
-      result[#result + 1] = before
-      result[#result + 1] = AMBER .. (has_icon(seen, before, icon) and "" or icon) .. word .. CLOSE
-      seen[icon] = true
-      position = word_end + 1
-    elseif name_start then
+    if name_start then
       local before = text:sub(position, name_start - 1)
-      icon = icon_of(kind, name)
+      local icon = icon_of(kind, name)
       result[#result + 1] = before
       result[#result + 1] = AMBER
         .. (has_icon(seen, before, icon) and "" or icon)
@@ -229,7 +221,9 @@ function markup.format(texts, language)
   local bodies = {}
 
   local function put(key, seen)
-    local text = color_names(strip(texts[key]), seen)
+    local bare = strip(texts[key])
+    assert(not bare:find(AMBER, 1, true), key .. " has a name that is written out")
+    local text = color_names(bare, seen)
     result[key] = language == "ja" and add_breaks(text) or text
   end
 

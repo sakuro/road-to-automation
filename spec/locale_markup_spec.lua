@@ -27,10 +27,22 @@ describe("locale_markup.format", function()
     assert.are.equal(IRON .. ", " .. BARE_IRON, texts["chapter1-goal-plates"])
   end)
 
-  it("removes the icon of a written name that is not the first one", function()
-    local plates = "[color=255,200,100][item=iron-plate]iron plates[/color]"
-    local texts = format({ ["chapter1-goal-plates"] = plates .. " and " .. plates })
-    assert.are.equal(plates .. " and [color=255,200,100]iron plates[/color]", texts["chapter1-goal-plates"])
+  it("tells crude oil in the ground from the fluid", function()
+    local texts = format({
+      ["chapter1-goal-plates"] = "__ENTITY__crude-oil__, __FLUID__crude-oil__, __ENTITY__crude-oil__",
+    })
+    assert.are.equal(
+      "[color=255,200,100][entity=crude-oil]__ENTITY__crude-oil__[/color], "
+        .. "[color=255,200,100][fluid=crude-oil]__FLUID__crude-oil__[/color], "
+        .. "[color=255,200,100]__ENTITY__crude-oil__[/color]",
+      texts["chapter1-goal-plates"]
+    )
+  end)
+
+  it("refuses a name that is written out", function()
+    assert.has_error(function()
+      format({ ["chapter1-goal-plates"] = "Make [color=255,200,100][item=iron-plate]iron plates[/color]" })
+    end, "chapter1-goal-plates has a name that is written out")
   end)
 
   it("treats a retry as an alternative to the first text", function()
