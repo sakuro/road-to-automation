@@ -7,6 +7,7 @@ Version: Unreleased
     - The goal window stays within the height of the screen: a long text scrolls, and the buttons below it stay in view
     - Chapter summaries have bold headings, and what you can try next has a heading of its own
     - Places that a goal sends you to, such as ore patches, the lake, and the ends of belts, are pinned, with the name in the list below the minimap
+    - The last goal of chapter 2 of First Factory says where to lay the new belt
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-29
