@@ -7,6 +7,7 @@ local goal_line = {}
 ---@field CUE string? the sound for completing the chapter
 ---@field STEPS string[] the goals in the order they are shown
 ---@field DONE integer the step that stands for the completed chapter
+---@field LASTING_HINTS table<string, string>? the hints to show whenever a goal is read again, by its name
 
 --- Creates the line of goals of one scenario.
 ---@param chapters Chapter[]
