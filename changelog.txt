@@ -1,4 +1,8 @@
 ---------------------------------------------------------------------------------------------------
+Version: Unreleased
+  Changes:
+    - The empty land where the steel belt of chapter 2 of First Refinery has to go is pinned
+---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2027-01-01
   Features:

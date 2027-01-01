@@ -97,6 +97,18 @@ waypoints.LIST = {
     right = 75,
     bottom = 7,
   },
+  -- The middle of the land to build on. The player walks back and forth while
+  -- laying the long belt to it.
+  {
+    name = "empty-land",
+    chapter = "oil-chapter2",
+    step = "steel-line",
+    stays = true,
+    left = 44,
+    top = -10,
+    right = 52,
+    bottom = 14,
+  },
   -- The two belts run side by side, so their arrows would cover each other.
   {
     name = "plate-belts",

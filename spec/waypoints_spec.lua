@@ -44,6 +44,13 @@ describe("waypoints", function()
     assert.is_false(waypoints.is_meant(coal, { chapter = "chapter2", step = "fuel" }))
   end)
 
+  it("show the empty land only until the steel arrives there", function()
+    local land = find("oil-chapter2", "empty-land")
+    assert.is_true(waypoints.is_meant(land, { chapter = "oil-chapter2", step = "steel-line" }))
+    assert.is_false(waypoints.is_meant(land, { chapter = "oil-chapter2", step = "poles" }))
+    assert.is_false(waypoints.is_found(land, { x = 48, y = 2 }))
+  end)
+
   it("wait for their hint", function()
     local stone = find("oil-chapter4", "stone")
     assert.is_false(waypoints.is_meant(stone, { chapter = "oil-chapter4", step = "refinery" }))
