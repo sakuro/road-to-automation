@@ -695,7 +695,7 @@ local function tell_first_depletion()
   end
   storage.depletion_shown = true
   local link = string.format("[gps=%.1f,%.1f]", drill.position.x, drill.position.y)
-  game.print({ "road-to-automation.oil-depletion", drill.localised_name, ore.localised_name, link })
+  game.print({ "road-to-automation.oil-depletion", drill.name, ore.name, link })
   -- The game removes the pin together with the drill.
   local name = { "road-to-automation.oil-depleted-drill", drill.localised_name, drill.name }
   for _, player in pairs(game.connected_players) do
