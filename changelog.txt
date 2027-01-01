@@ -1,5 +1,6 @@
 ---------------------------------------------------------------------------------------------------
-Version: Unreleased
+Version: 0.7.0
+Date: 2027-01-01
   Features:
     - Added First Refinery, a second tutorial for players who have finished First Factory: take over a ready-made factory, refine crude oil, and make chemical science packs
   Changes:
