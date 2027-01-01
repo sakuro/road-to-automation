@@ -21,6 +21,7 @@ local repair = require("lib.repair")
 local research = require("lib.research")
 local sample = require("lib.sample")
 local starting_items = require("lib.starting-items")
+local summary = require("lib.summary")
 
 local can_run = entity_state.can_run
 local coal_arrives = entity_state.coal_arrives
@@ -682,7 +683,10 @@ local function render(player, observed)
     title = { prefix .. "title", title_part(step, last) },
     goal = goal,
     reason = { prefix .. "reason-" .. key, reason_word(key) },
+    -- The last page says something there instead.
+    reason_is_heading = key == "done" and CHAPTERS[chapter] ~= finish,
     how = { prefix .. "how-" .. key .. (failed and "-retry" or ""), hint_words(chapter, key) },
+    sections = key == "done" and summary.texts(progress.key(chapter)) or nil,
     has_previous = position > 1,
     has_next = position < reached_position(),
     next_chapter = chapter == storage.chapter and key == "done" and next_caption(chapter) or nil,

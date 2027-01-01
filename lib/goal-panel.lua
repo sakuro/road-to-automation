@@ -14,6 +14,7 @@ local BOTTOM_MARGIN = 8
 ---@field reason_is_heading boolean? whether the reason is a heading of the text below it
 ---@field reason LocalisedString
 ---@field how LocalisedString
+---@field sections LocalisedString[]? texts below it, set apart by the space between two texts
 ---@field has_previous boolean
 ---@field has_next boolean
 ---@field next_chapter LocalisedString? the caption of a button that starts the next chapter
@@ -44,6 +45,26 @@ local function add_button(titlebar, name, sprite, tooltip)
     sprite = sprite,
     tooltip = tooltip,
   })
+end
+
+local function add_text(texts, name)
+  local label = texts.add({ type = "label", name = name })
+  label.style.single_line = false
+  return label
+end
+
+local function show_sections(texts, sections)
+  for index, section in ipairs(sections) do
+    local name = "section-" .. index
+    local label = texts[name] or add_text(texts, name)
+    label.style.top_margin = TEXT_MARGIN
+    label.caption = section
+  end
+  local index = #sections + 1
+  while texts["section-" .. index] do
+    texts["section-" .. index].destroy()
+    index = index + 1
+  end
 end
 
 local function create(player)
@@ -82,8 +103,7 @@ local function create(player)
   scroll.style.horizontally_stretchable = true
   local text = scroll.add({ type = "flow", name = "texts", direction = "vertical" })
   for _, name in ipairs({ "reason", "how" }) do
-    local label = text.add({ type = "label", name = name })
-    label.style.single_line = false
+    add_text(text, name)
   end
   local start = details.add({
     type = "button",
@@ -150,6 +170,7 @@ function goal_panel.show(player, content)
   frame.body.heading.goal.caption = content.goal
   text.reason.caption = content.reason
   text.how.caption = content.how
+  show_sections(text, content.sections or {})
   scroll_to_new_goal(frame, content.title)
   frame.body.details[NEXT_CHAPTER].visible = content.next_chapter ~= nil
   frame.body.details[NEXT_CHAPTER].caption = content.next_chapter or ""

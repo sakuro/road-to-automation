@@ -5,6 +5,7 @@ Version: Unreleased
   Changes:
     - Names of items, machines, fluids, and technologies in the goal window have a color of their own, and icons only at the first mention
     - The goal window stays within the height of the screen: a long text scrolls, and the buttons below it stay in view
+    - Chapter summaries have bold headings, and what you can try next has a heading of its own
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-29
