@@ -3,7 +3,7 @@
   "version": "0.6.0",
   "title": "Road to Automation: A Beginner's Tutorial",
   "author": "sakuro",
-  "description": "A tutorial for new players: from mining ore by hand to designing your own science pack production.",
+  "description": "Two tutorials for new players: from mining ore by hand to designing your own science pack production, and on to refining crude oil.",
   "factorio_version": "2.1",
   "dependencies": [
     "base >= 2.1"
