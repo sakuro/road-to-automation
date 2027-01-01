@@ -119,6 +119,17 @@ waypoints.LIST = {
     right = -32,
     bottom = -20,
   },
+  -- The end of the belt that feeds the boilers.
+  {
+    name = "coal-belt",
+    chapter = "oil-chapter5",
+    step = "plastic",
+    stays = true,
+    left = 22,
+    top = 49,
+    right = 23,
+    bottom = 50,
+  },
   { name = "shore", chapter = "oil-chapter5", step = "sulfur", left = -20, top = 35, right = -4, bottom = 41 },
 }
 
