@@ -548,9 +548,7 @@ local function hint_words(chapter, key)
   elseif key == "pace" then
     return { "gui-production.production" }, { "gui-side-menu.production-statistics" }
   elseif CHAPTERS[chapter] == finish then
-    return { "gui-map-generator.no-enemies-mode-checkbox" }, { "gui-map-generator.peaceful-mode-checkbox" }, {
-      "gui-menu.mods",
-    }
+    return { "gui-menu.single-player" }, { "gui-menu.new-game" }, { "mod-name.road-to-automation" }
   elseif chapter == 8 and key == "done" then
     return { "gui-side-menu.production-statistics" }
   elseif key == "shortage" then
