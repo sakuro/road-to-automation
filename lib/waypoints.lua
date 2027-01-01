@@ -131,6 +131,17 @@ waypoints.LIST = {
     bottom = 50,
   },
   { name = "shore", chapter = "oil-chapter5", step = "sulfur", left = -20, top = 35, right = -4, bottom = 41 },
+  -- The free spot next to the two boilers, for the third.
+  {
+    name = "boiler",
+    chapter = "oil-chapter6",
+    step = "power",
+    stays = true,
+    left = 30,
+    top = 46,
+    right = 33,
+    bottom = 48,
+  },
 }
 
 --- Tells whether a goal sends the player to a place now.
