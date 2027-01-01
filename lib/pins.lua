@@ -49,14 +49,17 @@ end
 ---
 --- A pin that the player removed is kept as invalid and not added again.
 ---@param id string
----@param find_target fun(): table returns what to pin, called only for a new pin
+---@param find_target fun(): table? returns what to pin, called only for a new pin; nil to try again next time
 ---@param name LocalisedString
 function pins.show(id, find_target, name)
   prepare()
   for _, player in pairs(game.connected_players) do
     local own = storage.pins[player.index] or {}
     storage.pins[player.index] = own
-    own[id] = own[id] or pins.add(player, find_target(), name)
+    if not own[id] then
+      local target = find_target()
+      own[id] = target and pins.add(player, target, name)
+    end
   end
 end
 
@@ -86,18 +89,23 @@ local function is_found(waypoint)
 end
 
 -- A pin for a whole patch needs the exact position of some ore in it, and any ore can
--- have been mined.
+-- have been mined. The ore also has to be on the map, which it is not yet on the first
+-- tick of a game: returns nil until then.
 local function target_of(waypoint)
   local surface = game.surfaces[1]
   local center = area.center(waypoint)
   if waypoint.resource then
-    local ores = surface.find_entities_filtered({
-      name = waypoint.resource,
-      area = { { waypoint.left, waypoint.top }, { waypoint.right, waypoint.bottom } },
-    })
+    local box = { { waypoint.left, waypoint.top }, { waypoint.right, waypoint.bottom } }
+    local ores = surface.find_entities_filtered({ name = waypoint.resource, area = box })
     local closest = surface.get_closest(center, ores)
     if closest then
-      return { surface = surface, position = closest.position, resource = waypoint.resource }
+      local position = closest.position
+      local force = game.forces.player
+      if not force.is_chunk_charted(surface, { math.floor(position.x / 32), math.floor(position.y / 32) }) then
+        force.chart(surface, box)
+        return nil
+      end
+      return { surface = surface, position = position, resource = waypoint.resource }
     end
   end
   return { surface = surface, position = center }
