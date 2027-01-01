@@ -1,4 +1,4 @@
-local progress = require("lib.progress")
+local progress = require("lib.first-factory.progress")
 local waypoints = require("lib.waypoints")
 
 local function find(chapter, name)
@@ -16,7 +16,7 @@ describe("waypoints", function()
       steps[progress.key(number)] = chapter.STEPS
     end
     for number = 1, 8 do
-      local chapter = require("lib.oil.chapter" .. number)
+      local chapter = require("lib.first-refinery.chapter" .. number)
       steps[chapter.LOCALE_PREFIX] = chapter.STEPS
     end
     for _, waypoint in ipairs(waypoints.LIST) do

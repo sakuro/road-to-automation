@@ -87,6 +87,7 @@ Factorio 2.1, base game only. The official expansions may be active, but the tut
 ## Scenario layout
 
 - `scenarios/<name>/control.lua` contains a single `require` of the real code under `lib/`, e.g. `require("__road-to-automation__/lib/first-factory")`. A save keeps its own copy of the scenario's files, so code placed there cannot be fixed by a mod update.
+- Code for one scenario only goes in `lib/<name>/`, and its specs in `spec/<name>/`. What both scenarios use goes directly in `lib/`. The entry point stays at `lib/<name>.lua`: saves require it from there.
 - `scenarios/<name>/locale/` holds only the scenario's name and description, for the same reason. All other text goes in the mod's `locale/`.
 - The mod's own `control.lua` also runs in ordinary freeplay. Keep tutorial logic out of it, or leave the file out.
 - Scenarios cannot define prototypes. Custom inputs and the like go in `prototypes/`.

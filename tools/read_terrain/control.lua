@@ -1,5 +1,5 @@
 -- luacheck: read globals script game helpers log
--- Writes the terrain of a map made in the editor as a module for lib/terrain/.
+-- Writes the terrain of a map made in the editor as a module for lib/first-factory/terrain/.
 -- Load the map with this mod and `--test-arg "NAME [OPTION=VALUE]..."`; the
 -- result is script-output/NAME.lua. Options:
 --   x, y   move everything by that many tiles. Cliffs need multiples of 4.
