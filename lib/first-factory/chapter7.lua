@@ -32,8 +32,8 @@ chapter7.RESTART_GOAL = 3
 chapter7.POWERED_DRILL_GOAL = 12
 
 --- Packs a minute for the slow line. Five machines and two furnaces make 30, and
---- neither more machines nor another furnace alone gets beyond 19.
-chapter7.RATE_GOAL = 25
+--- four machines with two furnaces make 24, too close to a goal of 25.
+chapter7.RATE_GOAL = 28
 
 --- The time in ticks that the rate is measured over.
 chapter7.RATE_WINDOW = 60 * 60
