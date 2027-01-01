@@ -12,6 +12,7 @@ Version: Unreleased
     - Warning icons and the button that limits a chest are shown within the sentence instead of in parentheses
     - The last page of First Factory recommends First Refinery before freeplay
     - Chapter 5 of First Factory says first what the assembling machines are for
+    - Chapter 6 of First Factory says first what the first electric mining drill and the burner inserter are for
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-29
