@@ -14,6 +14,7 @@ local defence = require("lib.defence")
 local entity_state = require("lib.entity-state")
 local finish = require("lib.finish")
 local goal_panel = require("lib.goal-panel")
+local pins = require("lib.pins")
 local progress = require("lib.progress")
 local rate = require("lib.rate")
 local refusal = require("lib.refusal")
@@ -829,6 +830,8 @@ local function update()
   end
   -- Missing from saves made before the sounds were added.
   storage.seen = storage.seen or {}
+  local step = CHAPTERS[storage.chapter].STEPS[reached_step(storage.chapter)] or "done"
+  pins.follow({ chapter = progress.key(storage.chapter), step = step })
   for _, player in pairs(game.players) do
     show_unresearched(player)
     render(player, observed)
@@ -950,6 +953,8 @@ script.on_event(defines.events.on_entity_died, function(event)
 end)
 
 script.on_event(defines.events.on_player_toggled_alt_mode, update)
+
+script.on_event(defines.events.on_string_translated, pins.take_name)
 
 -- Crafting and taking out items should show at once, not on the next poll.
 script.on_event(defines.events.on_player_main_inventory_changed, update)

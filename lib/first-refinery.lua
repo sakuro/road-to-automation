@@ -1,6 +1,7 @@
 -- Runtime code of the "First Refinery" scenario. It lives outside the scenario
 -- folder because a save keeps its own copy of the scenario's files.
 
+local area = require("lib.area")
 local chapter1 = require("lib.oil.chapter1")
 local chapter2 = require("lib.oil.chapter2")
 local chapter3 = require("lib.oil.chapter3")
@@ -14,6 +15,7 @@ local finish = require("lib.oil.finish")
 local goal_line = require("lib.goal-line")
 local goal_panel = require("lib.goal-panel")
 local parts_store = require("lib.oil.parts-store")
+local pins = require("lib.pins")
 local places = require("lib.oil.places")
 local rate = require("lib.rate")
 local refusal = require("lib.refusal")
@@ -100,12 +102,6 @@ local function count_stored(surface, force, item)
     stored = stored + chest.get_item_count(item)
   end
   return stored
-end
-
--- Counts the steel in chests, but no more than furnaces made.
-local function count_stored_steel(surface, force)
-  local made = force.get_item_production_statistics(surface).get_input_count("steel-plate")
-  return math.min(count_stored(surface, force, "steel-plate"), made)
 end
 
 -- The production statistics would count what the player crafts by hand too.
@@ -360,6 +356,7 @@ local function observe()
   local surface = game.surfaces[1]
   local force = game.forces.player
   local assembled_poles = count_assembled(surface, force, "medium-electric-pole")
+  local made_steel = count_made(surface, force, "steel-plate")
   local made_plastic = count_made(surface, force, "plastic-bar")
   local made_sulfur = count_made(surface, force, "sulfur")
   local assembled_science = count_assembled(surface, force, "chemical-science-pack")
@@ -369,7 +366,8 @@ local function observe()
     oil_gathering_chosen = entity_state.research_chosen(force, chapter1.RESEARCH),
     visited_places = count_visited(),
     tour_closed = storage.tour_closed == true,
-    stored_steel = count_stored_steel(surface, force),
+    made_steel = made_steel,
+    stored_steel = math.min(count_stored(surface, force, "steel-plate"), made_steel),
     -- It goes through all belts, so it is left out while it does not matter.
     steel_carried = is_at(chapter2, "steel-line") and is_steel_carried(surface, force),
     assembled_poles = assembled_poles,
@@ -514,11 +512,16 @@ local function how(chapter, prefix, key)
   return { prefix .. "how-" .. key }
 end
 
+-- The name of the hint that is needed right now, or nil.
+local function current_hint(chapter, key, observed)
+  local find_hint = progress.CHAPTERS[chapter].hint
+  return find_hint and find_hint(key, observed) or nil
+end
+
 -- The text about how to reach a goal, with the hint that is needed right now.
 local function how_with_hint(chapter, prefix, key, observed)
   local text = how(chapter, prefix, key)
-  local find_hint = progress.CHAPTERS[chapter].hint
-  local hint = find_hint and find_hint(key, observed)
+  local hint = current_hint(chapter, key, observed)
   if hint then
     return { "", text, "\n\n", { prefix .. "hint-" .. hint } }
   end
@@ -579,67 +582,22 @@ end
 -- ticks, so this is repeated until it works.
 local function mark_place(place)
   if not storage.tags[place.name] then
-    local position = places.center(place)
+    local position = area.center(place)
     storage.tags[place.name] =
       game.forces.player.add_chart_tag(game.surfaces[1], { position = position, icon = place.icon })
   end
 end
 
--- A pin only takes plain text, so its name is translated to the language of the
--- player first, which takes a few ticks.
-local function add_named_pin(player, target, name)
-  local pin = player.add_pin(target)
-  local id = player.request_translation(name)
-  if id then
-    local unnamed = storage.unnamed_pins[player.index] or {}
-    storage.unnamed_pins[player.index] = unnamed
-    unnamed[id] = pin
-  end
-  return pin
-end
-
-local function name_pin(event)
-  local unnamed = storage.unnamed_pins and storage.unnamed_pins[event.player_index]
-  local pin = unnamed and unnamed[event.id]
-  if not pin then
-    return
-  end
-  unnamed[event.id] = nil
-  if pin.valid and event.translated then
-    pin.label = event.result
-  end
-end
-
--- Shows every player the way to a marked place, with an arrow at the edge of the
--- screen. A pin that the player removed is kept as invalid and not added again.
-local function pin_place(place)
-  local tag = storage.tags[place.name]
-  if not tag or not tag.valid then
-    return
-  end
-  for _, player in pairs(game.connected_players) do
-    local pins = storage.pins[player.index] or {}
-    storage.pins[player.index] = pins
-    pins[place.name] = pins[place.name] or add_named_pin(player, { chart_tag = tag }, place_name(place))
-  end
-end
-
--- The tag stays on the map, so that the place can be found again.
-local function unpin_place(place)
-  for _, pins in pairs(storage.pins) do
-    local pin = pins[place.name]
-    if pin and pin.valid then
-      pin.destroy()
-    end
-  end
-end
-
 local function show_way(place, is_needed)
   mark_place(place)
-  if is_needed then
-    pin_place(place)
-  else
-    unpin_place(place)
+  local tag = storage.tags[place.name]
+  if not is_needed then
+    -- The tag stays on the map, so that the place can be found again.
+    pins.hide(place.name)
+  elseif tag and tag.valid then
+    pins.show(place.name, function()
+      return { chart_tag = tag }
+    end, place_name(place))
   end
 end
 
@@ -730,8 +688,19 @@ local function tell_first_depletion()
   -- The game removes the pin together with the drill.
   local name = { "road-to-automation.oil-depleted-drill", drill.localised_name, drill.name }
   for _, player in pairs(game.connected_players) do
-    add_named_pin(player, { entity = drill }, name)
+    pins.add(player, { entity = drill }, name)
   end
+end
+
+-- The goal that the players are at, whatever they are reading.
+local function shown_goal(observed)
+  local step = progress.CHAPTERS[storage.chapter].STEPS[storage.step] or "done"
+  return {
+    chapter = progress.key(storage.chapter),
+    step = step,
+    hint = current_hint(storage.chapter, step, observed),
+    made = { ["steel-plate"] = observed.made_steel },
+  }
 end
 
 -- Notes what the goal that is shown now is measured from.
@@ -743,8 +712,6 @@ end
 local function update()
   -- Missing from saves made before the pins were added.
   storage.tags = storage.tags or {}
-  storage.pins = storage.pins or {}
-  storage.unnamed_pins = storage.unnamed_pins or {}
   if is_touring() then
     show_alt_mode()
     record_visits()
@@ -771,6 +738,7 @@ local function update()
     return
   end
   tell_first_depletion()
+  pins.follow(shown_goal(observed))
   for _, player in pairs(game.players) do
     render(player, observed)
   end
@@ -854,8 +822,6 @@ script.on_init(function()
   storage.seen = {}
   storage.visited = {}
   storage.tags = {}
-  storage.pins = {}
-  storage.unnamed_pins = {}
   storage.alt_mode_shown = {}
   storage.hidden_research = {}
   prepare_world()
@@ -877,7 +843,7 @@ script.on_event(defines.events.on_player_created, function(event)
   show_on_next_tick()
 end)
 
-script.on_event(defines.events.on_string_translated, name_pin)
+script.on_event(defines.events.on_string_translated, pins.take_name)
 
 -- Polling alone would miss a player who runs through a place.
 script.on_event(defines.events.on_player_changed_position, function(event)

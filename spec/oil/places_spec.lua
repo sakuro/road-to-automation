@@ -1,9 +1,10 @@
+local area = require("lib.area")
 local places = require("lib.oil.places")
 
 describe("oil places", function()
   it("finds each place at its middle, so that no area hides another", function()
     for _, place in ipairs(places.LIST) do
-      assert.are.equal(place.name, places.at(places.center(place)))
+      assert.are.equal(place.name, places.at(area.center(place)))
     end
   end)
 

@@ -1,13 +1,11 @@
 -- The places of the ready-made factory to look at, as they are on the map.
+local area = require("lib.area")
+
 local places = {}
 
----@class Place
+---@class Place: Area
 ---@field name string what the names of the locale end with
 ---@field icon SignalID marks the place on the map
----@field left number
----@field top number
----@field right number
----@field bottom number
 
 --- The places in the order they are listed. The areas do not overlap.
 places.LIST = {
@@ -35,23 +33,11 @@ places.OIL_FIELD = {
 ---@return string|nil
 function places.at(position)
   for _, place in ipairs(places.LIST) do
-    if
-      position.x >= place.left
-      and position.x <= place.right
-      and position.y >= place.top
-      and position.y <= place.bottom
-    then
+    if area.contains(place, position) then
       return place.name
     end
   end
   return nil
-end
-
---- Returns the middle of a place.
----@param place Place
----@return MapPosition
-function places.center(place)
-  return { x = (place.left + place.right) / 2, y = (place.top + place.bottom) / 2 }
 end
 
 return places
