@@ -82,6 +82,18 @@ describe("locale_markup.format", function()
     assert.are.equal("[item=lab] [color=255,200,100]__ENTITY__lab__[/color]", texts["oil-place-labs"])
   end)
 
+  it("replaces the dots in front of list entries, but not those inside of a line", function()
+    local entry = "▸\194\160"
+    local texts = format({
+      ["chapter1-reason-plates"] = "First:\\n・one\\n・two・three",
+      ["chapter1-goal-plates"] = "• one\\n▸ two • three",
+      ["limit-advice"] = "・one",
+    })
+    assert.are.equal("First:\\n" .. entry .. "one\\n" .. entry .. "two・three", texts["chapter1-reason-plates"])
+    assert.are.equal(entry .. "one\\n" .. entry .. "two • three", texts["chapter1-goal-plates"])
+    assert.are.equal(entry .. "one", texts["limit-advice"])
+  end)
+
   it("lets Japanese lines with other tags break after punctuation", function()
     local texts = format({
       ["chapter1-goal-plates"] = "__ITEM__iron-plate__を作り、取り出す。\\n炉、箱",
