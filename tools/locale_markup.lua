@@ -91,6 +91,7 @@ local function is_marked_up(key)
   return key:find("^[%w-]*chapter%d+%-")
     or key:find("^[%w-]*finish%-")
     or key:find("^oil%-place%-")
+    or key:find("^pin%-")
     or key == "introduction"
     or key == "oil-introduction"
     or key == "raid-unready"
