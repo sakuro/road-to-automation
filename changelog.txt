@@ -1,12 +1,9 @@
 ---------------------------------------------------------------------------------------------------
 Version: Unreleased
   Changes:
-    - The empty land where the steel belt of chapter 2 of First Refinery has to go is pinned
-    - Chapter 4 of First Refinery recommends Factoriopedia for looking up how to make the ingredients of the oil refinery
-    - Chapters 5 and 7 of First Refinery tell to wait for the research where they ask to choose the recipe
-    - Chapter 8 of First Refinery says from the start what the electric engine unit is for
-    - Chapter 8 of First Refinery tells when the fluid input of an assembling machine 2 appears, and how to rotate it
-    - The last goal of chapter 8 of First Refinery counts electric engine units only once the pump is wired
+    - The last goal of First Refinery counts electric engine units only once the pump is wired, so lubricant left from before no longer meets half of it
+    - Chapter 8 of First Refinery explains what the electric engine unit is for, and when the fluid input of an assembling machine 2 appears
+    - Other chapters of First Refinery are easier to follow: the land where the steel belt has to go is pinned, Factoriopedia is recommended for the ingredients of the oil refinery, and the texts say to wait for the research where you choose the recipe
 ---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2027-01-01
