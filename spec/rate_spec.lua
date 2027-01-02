@@ -3,6 +3,12 @@ local rate = require("lib.rate")
 local MINUTE = 60 * 60
 
 describe("rate.record", function()
+  it("leaves out what was made before the first note", function()
+    local history = {}
+    assert.are.equal(0, rate.record(history, 100, 50, MINUTE))
+    assert.are.equal(2, rate.record(history, 200, 52, MINUTE))
+  end)
+
   it("counts from the start while the window is not full", function()
     local history = {}
     assert.are.equal(0, rate.record(history, 100, 0, MINUTE))

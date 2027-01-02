@@ -243,13 +243,17 @@ local function count_supplied_labs(surface, force)
 end
 
 -- Returns how much of something machines made lately. The total is kept here, since a
--- machine that is picked up takes its count along.
-local function record_made(name, assembled, window)
+-- machine that is picked up takes its count along. While paused, nothing counts, and the
+-- count starts anew afterwards.
+local function record_made(name, assembled, window, is_paused)
   storage.made = storage.made or {}
   local made = storage.made[name] or { total = 0, assembled = 0, history = {} }
   storage.made[name] = made
   made.total = made.total + math.max(0, assembled - made.assembled)
   made.assembled = assembled
+  if is_paused then
+    made.history = {}
+  end
   return rate.record(made.history, game.tick, made.total, window)
 end
 
@@ -293,31 +297,39 @@ end
 
 local function has_condition(pump)
   local behavior = pump.get_control_behavior()
-  return behavior ~= nil
-    and behavior.circuit_enable_disable
-    and chapter8.holds_back(behavior.circuit_condition)
-    and not is_open(pump)
+  return behavior ~= nil and behavior.circuit_enable_disable and chapter8.holds_back(behavior.circuit_condition)
 end
 
-local function count_controlled_pumps(surface, force)
+-- The pumps with a condition that are wired to a storage tank.
+local function find_controlled_pumps(surface, force)
   local tank_networks = {}
   for _, tank in ipairs(surface.find_entities_filtered({ type = "storage-tank", force = force })) do
     for id in pairs(find_circuit_networks(tank)) do
       tank_networks[id] = true
     end
   end
-  local controlled = 0
+  local controlled = {}
   for _, pump in ipairs(surface.find_entities_filtered({ type = "pump", force = force })) do
     if has_condition(pump) then
       for id in pairs(find_circuit_networks(pump)) do
         if tank_networks[id] then
-          controlled = controlled + 1
+          controlled[#controlled + 1] = pump
           break
         end
       end
     end
   end
   return controlled
+end
+
+local function count_closed(entities)
+  local closed = 0
+  for _, entity in ipairs(entities) do
+    if not is_open(entity) then
+      closed = closed + 1
+    end
+  end
+  return closed
 end
 
 local function find_steel_furnaces(surface, force)
@@ -362,6 +374,7 @@ local function observe()
   local made_sulfur = count_made(surface, force, "sulfur")
   local assembled_science = count_assembled(surface, force, "chemical-science-pack")
   local assembled_motors = count_assembled(surface, force, "electric-engine-unit")
+  local controlled_pumps = find_controlled_pumps(surface, force)
   return {
     fed_boilers = entity_state.count_fed_boilers(surface, force),
     oil_gathering_chosen = entity_state.research_chosen(force, chapter1.RESEARCH),
@@ -402,8 +415,15 @@ local function observe()
     advanced_oil_done = force.technologies["advanced-oil-processing"].researched,
     made_lubricant = has_made_fluid(surface, force, "lubricant"),
     assembled_motors = assembled_motors,
-    recent_motors = record_made("electric-engine-unit", assembled_motors, chapter8.MOTOR_WINDOW),
-    controlled_pumps = count_controlled_pumps(surface, force),
+    -- Lubricant that piled up before would make enough of them without any control. A pump
+    -- that the player only opens to have a look does not start the count anew.
+    recent_motors = record_made(
+      "electric-engine-unit",
+      assembled_motors,
+      chapter8.MOTOR_WINDOW,
+      #controlled_pumps == 0
+    ),
+    controlled_pumps = count_closed(controlled_pumps),
     lubricant_done = force.technologies["lubricant"].researched,
     electric_engine_done = force.technologies["electric-engine"].researched,
     circuit_network_done = force.technologies["circuit-network"].researched,
