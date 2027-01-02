@@ -1,5 +1,6 @@
 ---------------------------------------------------------------------------------------------------
-Version: Unreleased
+Version: 0.7.1
+Date: 2027-01-02
   Changes:
     - The last goal of First Refinery counts electric engine units only once the pump is wired, so lubricant left from before no longer meets half of it
     - Chapter 8 of First Refinery explains what the electric engine unit is for, and when the fluid input of an assembling machine 2 appears
