@@ -385,8 +385,6 @@ local function observe()
     made_sulfur = made_sulfur,
     stored_plastic = math.min(count_stored(surface, force, "plastic-bar"), made_plastic),
     stored_sulfur = math.min(count_stored(surface, force, "sulfur"), made_sulfur),
-    plastics_done = force.technologies["plastics"].researched,
-    sulfur_done = force.technologies["sulfur-processing"].researched,
     running_engines = count_running_engines(surface, force),
     assembled_circuits = count_assembled(surface, force, "advanced-circuit"),
     assembled_science = assembled_science,

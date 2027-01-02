@@ -6,8 +6,6 @@ local function state(changes)
     made_sulfur = 0,
     stored_plastic = 0,
     stored_sulfur = 0,
-    plastics_done = true,
-    sulfur_done = true,
   }
   for key, value in pairs(changes or {}) do
     observed[key] = value
@@ -38,19 +36,6 @@ describe("oil chapter5.advance", function()
   it("never goes back", function()
     for step = 1, chapter5.DONE do
       assert.are.equal(step, chapter5.advance(step, state()))
-    end
-  end)
-end)
-
-describe("oil chapter5.hint", function()
-  it("tells to wait for the research that a goal needs", function()
-    assert.are.equal("plastics", chapter5.hint("plastic", state({ plastics_done = false })))
-    assert.are.equal("sulfur-processing", chapter5.hint("sulfur", state({ sulfur_done = false })))
-  end)
-
-  it("has nothing to say otherwise", function()
-    for _, key in ipairs(chapter5.STEPS) do
-      assert.is_nil(chapter5.hint(key, state()))
     end
   end)
 end)
