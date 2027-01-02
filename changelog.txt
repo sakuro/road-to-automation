@@ -4,6 +4,7 @@ Version: Unreleased
     - The empty land where the steel belt of chapter 2 of First Refinery has to go is pinned
     - Chapter 4 of First Refinery recommends Factoriopedia for looking up how to make the ingredients of the oil refinery
     - Chapters 5 and 7 of First Refinery tell to wait for the research where they ask to choose the recipe
+    - Chapter 8 of First Refinery says from the start what the electric engine unit is for
 ---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2027-01-01
