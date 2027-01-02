@@ -3,7 +3,13 @@
 local goal_panel = {}
 
 local NAME = "road-to-automation-goal"
-local PREVIOUS = NAME .. "-previous"
+local DIRECTIONS = { "start", "previous", "next", "finish" }
+local PICTURES = {
+  start = "road-to-automation-chapter-start",
+  previous = "utility/backward_arrow",
+  next = "utility/forward_arrow",
+  finish = "road-to-automation-chapter-end",
+}
 local WIDTH = 480
 local TOP = 120
 local BOTTOM_MARGIN = 8
@@ -15,15 +21,13 @@ local BOTTOM_MARGIN = 8
 ---@field reason LocalisedString
 ---@field how LocalisedString
 ---@field sections LocalisedString[]? texts below it, set apart by the space between two texts
----@field has_previous boolean
----@field has_next boolean
+---@field moves table<Direction, Move> where the buttons of the titlebar lead
 ---@field next_chapter LocalisedString? the caption of a button that starts the next chapter
 ---@field has_sample boolean offers to show a working example
 ---@field travel "go"|"home"|nil offers to go to the exercises or back
 ---@field has_next_exercise boolean offers to go on to the next exercise
 ---@field has_reset boolean offers to put the exercise back to the start
 ---@field raid "ready"|"unready"|nil offers to start the raid, greyed out until every turret is loaded
-local NEXT = NAME .. "-next"
 local NEXT_CHAPTER = NAME .. "-next-chapter"
 local SAMPLE = NAME .. "-sample"
 local TRAVEL = NAME .. "-travel"
@@ -37,14 +41,8 @@ local TEXT_MARGIN = 8
 -- headings inside of the text.
 local HEADING_MARGIN = -4
 
-local function add_button(titlebar, name, sprite, tooltip)
-  titlebar.add({
-    type = "sprite-button",
-    name = name,
-    style = "frame_action_button",
-    sprite = sprite,
-    tooltip = tooltip,
-  })
+local function button_name(direction)
+  return NAME .. "-" .. direction
 end
 
 local function add_text(texts, name)
@@ -78,8 +76,14 @@ local function create(player)
     titlebar.add({ type = "empty-widget", style = "draggable_space_header", ignored_by_interaction = true })
   handle.style.horizontally_stretchable = true
   handle.style.height = 24
-  add_button(titlebar, PREVIOUS, "utility/backward_arrow", { "road-to-automation.previous-goal" })
-  add_button(titlebar, NEXT, "utility/forward_arrow", { "road-to-automation.next-goal" })
+  for _, direction in ipairs(DIRECTIONS) do
+    titlebar.add({
+      type = "sprite-button",
+      name = button_name(direction),
+      style = "frame_action_button",
+      sprite = PICTURES[direction],
+    })
+  end
 
   local body = frame.add({ type = "frame", name = "body", style = "inside_shallow_frame", direction = "vertical" })
 
@@ -149,7 +153,16 @@ end
 function goal_panel.show(player, content)
   local frame = player.gui.screen[NAME]
   local parts = frame and frame.body.heading and frame.body.details.exercise
-  if frame and not (parts and parts[NEXT_EXERCISE] and frame.body.details[RAID] and frame.body.details.scroll) then
+  if
+    frame
+    and not (
+      parts
+      and parts[NEXT_EXERCISE]
+      and frame.body.details[RAID]
+      and frame.body.details.scroll
+      and frame.titlebar[button_name("start")]
+    )
+  then
     -- A save can hold a window from before these parts were added.
     frame.destroy()
     frame = nil
@@ -165,8 +178,11 @@ function goal_panel.show(player, content)
   local text = frame.body.details.scroll.texts
   text.how.style.top_margin = content.reason_is_heading and HEADING_MARGIN or TEXT_MARGIN
   frame.titlebar.title.caption = content.title
-  frame.titlebar[PREVIOUS].enabled = content.has_previous
-  frame.titlebar[NEXT].enabled = content.has_next
+  for _, direction in ipairs(DIRECTIONS) do
+    local button, move = frame.titlebar[button_name(direction)], content.moves[direction]
+    button.enabled = move.is_possible
+    button.tooltip = { "road-to-automation." .. move.name }
+  end
   frame.body.heading.goal.caption = content.goal
   text.reason.caption = content.reason
   text.how.caption = content.how
@@ -197,12 +213,12 @@ end
 
 --- Tells which way a clicked element browses the goals.
 ---@param element LuaGuiElement
----@return integer? delta -1 or 1, or nil for any other element
-function goal_panel.delta(element)
-  if element.name == PREVIOUS then
-    return -1
-  elseif element.name == NEXT then
-    return 1
+---@return Direction? direction nil for any other element
+function goal_panel.direction(element)
+  for _, direction in ipairs(DIRECTIONS) do
+    if element.name == button_name(direction) then
+      return direction
+    end
   end
   return nil
 end

@@ -34,19 +34,7 @@ describe("progress.key", function()
   end)
 end)
 
-describe("progress.browse", function()
-  it("moves back to an earlier goal", function()
-    assert.are.equal(2, progress.browse(3, -1, 3))
-  end)
-
-  it("does not go before the first goal", function()
-    assert.are.equal(1, progress.browse(1, -1, 3))
-  end)
-
-  it("does not show a goal that was not reached", function()
-    assert.are.equal(3, progress.browse(3, 1, 3))
-  end)
-
+describe("progress.cue", function()
   it("announces a goal the first time only", function()
     assert.are.equal("utility/new_objective", progress.cue(1, 0))
     assert.is_nil(progress.cue(1, 1))

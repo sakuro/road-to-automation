@@ -686,8 +686,7 @@ local function render(player, observed)
     reason_is_heading = key == "done" and CHAPTERS[chapter] ~= finish,
     how = { prefix .. "how-" .. key .. (failed and "-retry" or ""), hint_words(chapter, key) },
     sections = key == "done" and summary.texts(progress.key(chapter)) or nil,
-    has_previous = position > 1,
-    has_next = position < reached_position(),
+    moves = progress.moves(position, reached_position()),
     next_chapter = chapter == storage.chapter and key == "done" and next_caption(chapter) or nil,
     has_sample = SAMPLES[key] ~= nil,
     raid = raid_choice(player, position, key, observed),
@@ -1016,10 +1015,10 @@ script.on_event(defines.events.on_gui_click, function(event)
     update()
     return
   end
-  local delta = goal_panel.delta(event.element)
-  if delta then
+  local direction = goal_panel.direction(event.element)
+  if direction then
     local shown = storage.viewed[event.player_index] or reached_position()
-    storage.viewed[event.player_index] = progress.browse(shown, delta, reached_position())
+    storage.viewed[event.player_index] = progress.moves(shown, reached_position())[direction].target
     update()
   end
 end)
