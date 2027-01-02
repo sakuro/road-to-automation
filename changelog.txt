@@ -1,6 +1,11 @@
 ---------------------------------------------------------------------------------------------------
 Version: Unreleased
   Changes:
+    - The description in the mod list covers First Refinery too
+---------------------------------------------------------------------------------------------------
+Version: 0.7.1
+Date: 2027-01-02
+  Changes:
     - The last goal of First Refinery counts electric engine units only once the pump is wired, so lubricant left from before no longer meets half of it
     - Chapter 8 of First Refinery explains what the electric engine unit is for, and when the fluid input of an assembling machine 2 appears
     - Other chapters of First Refinery are easier to follow: the land where the steel belt has to go is pinned, Factoriopedia is recommended for the ingredients of the oil refinery, and the texts say to wait for the research where you choose the recipe

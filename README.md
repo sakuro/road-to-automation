@@ -47,7 +47,9 @@ A window shows one goal at a time and how to reach it. Enemies attack only in th
 
 ## What it leaves out
 
-The tutorials do not cover trains, combinators, modules, or robots, and give no ready-made layouts or ideal ratios. Working those out is part of the game.
+The tutorials do not cover trains, combinators, modules, or robots.
+
+They also do not show you the best layouts or ratios: working those out is part of the game.
 
 ## Languages
 
