@@ -5,6 +5,7 @@ Version: Unreleased
     - Chapter 4 of First Refinery recommends Factoriopedia for looking up how to make the ingredients of the oil refinery
     - Chapters 5 and 7 of First Refinery tell to wait for the research where they ask to choose the recipe
     - Chapter 8 of First Refinery says from the start what the electric engine unit is for
+    - Chapter 8 of First Refinery tells when the fluid input of an assembling machine 2 appears, and how to rotate it
 ---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2027-01-01
