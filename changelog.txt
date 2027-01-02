@@ -2,6 +2,7 @@
 Version: Unreleased
   Changes:
     - The description in the mod list covers First Refinery too
+    - The goal window has buttons for the start and the end of a chapter
 ---------------------------------------------------------------------------------------------------
 Version: 0.7.1
 Date: 2027-01-02

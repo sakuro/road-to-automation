@@ -9,6 +9,13 @@ local goal_line = {}
 ---@field DONE integer the step that stands for the completed chapter
 ---@field LASTING_HINTS table<string, string>? the hints to show whenever a goal is read again, by its name
 
+---@alias Direction "start"|"previous"|"next"|"finish"
+
+---@class Move
+---@field target integer the place to show
+---@field name string the locale name of what is there
+---@field is_possible boolean false if the target is already shown
+
 --- Creates the line of goals of one scenario.
 ---@param chapters Chapter[]
 ---@return table
@@ -47,15 +54,43 @@ function goal_line.new(chapters)
     return chapter, position
   end
 
-  --- Returns the place to show after browsing from the shown one.
+  local function to_start(shown)
+    local chapter, step = line.locate(shown)
+    if step == 1 and chapter > 1 then
+      return line.position(chapter - 1, 1), "previous-chapter-start"
+    end
+    return line.position(chapter, 1), "chapter-start"
+  end
+
+  local function to_end(shown, reached)
+    local chapter, step = line.locate(shown)
+    local name = "chapter-end"
+    if step == chapters[chapter].DONE and shown < reached then
+      chapter, name = chapter + 1, "next-chapter-end"
+    end
+    local last = line.position(chapter, chapters[chapter].DONE)
+    if last > reached then
+      return reached, "current-goal"
+    end
+    return last, name
+  end
+
+  --- Returns where each button of the window leads from the shown place.
   ---
   --- Goals not yet reached stay hidden, so only one new goal is ever on screen.
   ---@param shown integer
-  ---@param delta integer
   ---@param reached integer
-  ---@return integer
-  function line.browse(shown, delta, reached)
-    return math.max(1, math.min(shown + delta, reached))
+  ---@return table<Direction, Move>
+  function line.moves(shown, reached)
+    local function move(target, name)
+      return { target = target, name = name, is_possible = target ~= shown }
+    end
+    return {
+      start = move(to_start(shown)),
+      previous = move(math.max(1, shown - 1), "previous-goal"),
+      next = move(math.min(shown + 1, reached), "next-goal"),
+      finish = move(to_end(shown, reached)),
+    }
   end
 
   --- Returns the sound for showing a place, or nil if the player has seen it.
