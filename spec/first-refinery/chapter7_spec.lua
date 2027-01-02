@@ -52,8 +52,11 @@ describe("oil chapter7.advance", function()
 end)
 
 describe("oil chapter7.hint", function()
-  it("tells to wait for the research", function()
-    assert.are.equal("oil-research", chapter7.hint("advanced-oil", state({ advanced_oil_done = false })))
+  it("waits for the research, without which more room for gas does not help", function()
+    local full = { gas_blocked_lately = true, step_minutes = chapter7.HINT_MINUTES }
+    assert.are.equal("gas-full", chapter7.hint("advanced-oil", state(full)))
+    full.advanced_oil_done = false
+    assert.is_nil(chapter7.hint("advanced-oil", state(full)))
   end)
 
   it("tells when a refinery stays full of petroleum gas", function()
