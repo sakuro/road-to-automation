@@ -6,7 +6,7 @@ local chapter8 = {}
 ---@class OilChapter8Observation
 ---@field made_lubricant boolean whether a chemical plant made lubricant
 ---@field assembled_motors integer electric engine units that machines made
----@field recent_motors integer electric engine units that machines made lately
+---@field recent_motors integer electric engine units that machines made lately, with a controlled pump in place
 ---@field controlled_pumps integer pumps with a condition that are wired to a storage tank
 ---@field gas_blocked_lately boolean see SpareGasObservation
 ---@field recent_refining integer see SpareGasObservation

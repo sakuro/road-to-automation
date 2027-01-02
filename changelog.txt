@@ -6,6 +6,7 @@ Version: Unreleased
     - Chapters 5 and 7 of First Refinery tell to wait for the research where they ask to choose the recipe
     - Chapter 8 of First Refinery says from the start what the electric engine unit is for
     - Chapter 8 of First Refinery tells when the fluid input of an assembling machine 2 appears, and how to rotate it
+    - The last goal of chapter 8 of First Refinery counts electric engine units only once the pump is wired
 ---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2027-01-01
