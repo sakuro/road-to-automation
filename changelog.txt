@@ -2,6 +2,7 @@
 Version: Unreleased
   Changes:
     - The empty land where the steel belt of chapter 2 of First Refinery has to go is pinned
+    - Chapter 4 of First Refinery recommends Factoriopedia for looking up how to make the ingredients of the oil refinery
 ---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2027-01-01
