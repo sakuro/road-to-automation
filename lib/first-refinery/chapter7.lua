@@ -58,10 +58,9 @@ end
 ---@param observed OilChapter7Observation
 ---@return string|nil
 function chapter7.hint(key, observed)
-  if key == "done" then
+  -- Before the research, making room for petroleum gas would not help yet.
+  if key == "done" or not observed.advanced_oil_done then
     return nil
-  elseif not observed.advanced_oil_done then
-    return "oil-research"
   elseif
     key == "light-cracking"
     and observed.cracked_light
