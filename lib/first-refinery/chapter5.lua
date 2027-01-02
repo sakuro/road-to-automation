@@ -7,8 +7,6 @@ local chapter5 = {}
 ---@field made_sulfur integer
 ---@field stored_plastic integer plastic bars in chests
 ---@field stored_sulfur integer
----@field plastics_done boolean whether plastic bars can be made
----@field sulfur_done boolean whether sulfur can be made
 
 --- What to gather, enough to see that both chemical plants keep working.
 chapter5.PLASTIC_GOAL = 50
@@ -41,19 +39,6 @@ local IS_MET = {
 ---@return integer
 function chapter5.advance(step, observed)
   return steps.advance(chapter5, IS_MET, step, observed)
-end
-
---- Returns the name of the hint that a goal needs right now, or nil.
----@param key string the name of the goal
----@param observed OilChapter5Observation
----@return string|nil
-function chapter5.hint(key, observed)
-  if key == "plastic" and not observed.plastics_done then
-    return "plastics"
-  elseif key == "sulfur" and not observed.sulfur_done then
-    return "sulfur-processing"
-  end
-  return nil
 end
 
 return chapter5
